@@ -30,7 +30,7 @@
       position: fixed;
       top: 12px;
       z-index: 10;
-      background: rgba(20, 24, 31, 0.84);
+      background: rgba(20, 24, 31, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px;
       padding: 9px 12px;
@@ -113,14 +113,13 @@
       }
     }
 
-    /* Dairesel Radar */
     .radar-box {
       position: fixed;
       left: 16px;
       bottom: 100px;
       z-index: 14;
-      width: 124px;
-      height: 124px;
+      width: 126px;
+      height: 126px;
       background: rgba(15, 20, 28, 0.88);
       border: 2px solid rgba(250, 204, 21, 0.5);
       border-radius: 50%;
@@ -133,7 +132,6 @@
       display: block;
     }
 
-    /* Mobil Kontroller */
     .controls-left {
       position: fixed;
       left: 16px;
@@ -202,7 +200,6 @@
       border-color: rgba(250, 204, 21, 0.55);
     }
 
-    /* Modallar */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -330,7 +327,7 @@
 
   <div class="banner" id="missionBanner">
     <div class="banner-tag" id="bannerTag">Yeni Çağrı</div>
-    <div id="bannerText">Yol kenarında bekleyen yeşil yolculara yanaş!</div>
+    <div id="bannerText">Kaldırımda bekleyen yeşil müşterilere yanaş!</div>
   </div>
 
   <div class="hud hud-top-right">
@@ -344,18 +341,15 @@
     </div>
   </div>
 
-  <!-- Dairesel Mini Harita -->
   <div class="radar-box" title="Dairesel Şehir Radarı">
-    <canvas id="radarCanvas" width="124" height="124"></canvas>
+    <canvas id="radarCanvas" width="126" height="126"></canvas>
   </div>
 
-  <!-- Sol Alt: Yön Tuşları -->
   <div class="controls-left">
     <button class="ctrl-btn steer-btn" id="btnLeft" aria-label="Sola Dön">◀</button>
     <button class="ctrl-btn steer-btn" id="btnRight" aria-label="Sağa Dön">▶</button>
   </div>
 
-  <!-- Sağ Alt: Korna + Fren & Gaz Pedalları -->
   <div class="controls-right">
     <button class="ctrl-btn horn-btn" id="btnHorn" aria-label="Korna">KORNA</button>
     <div class="pedals-row">
@@ -364,7 +358,6 @@
     </div>
   </div>
 
-  <!-- Uyku Ekranı -->
   <div class="modal-overlay" id="sleepOverlay">
     <div style="text-align:center;">
       <div style="font-size:20px; margin-bottom:8px;">Gece 00:00 - Dinlenme & Uyku</div>
@@ -372,7 +365,6 @@
     </div>
   </div>
 
-  <!-- Garaj / Mağaza Menüsü -->
   <div class="modal-overlay" id="garageModal">
     <div class="modal-card">
       <div class="modal-header">
@@ -395,7 +387,6 @@
     </div>
   </div>
 
-  <!-- Final Ekranı -->
   <div class="modal-overlay" id="victoryModal">
     <div class="modal-card" style="text-align:center;">
       <h2 style="font-size:22px; color:#facc15; margin-bottom:10px;">Tebrikler, Taksi Durağı Artık Senin!</h2>
@@ -434,32 +425,38 @@
     const victoryStatsEl = document.getElementById("victoryStats");
     const camToggleBtn = document.getElementById("camToggleBtn");
 
-    // Görseldeki gibi sisli güneş ışığı ve yumuşak gölgeli 3D sahne (gözden bakış yok)
+    const WORLD_RADIUS = 6600;
+    const LANE_W = 54;
+    const SIDEWALK_W = 28;
+    const STATION_COST = 20000;
+    const VIOLATION_MONEY_PENALTY = 20;
+    const VIOLATION_REP_PENALTY = 2;
+
     const renderer = new THREE.WebGLRenderer({ canvas: sceneCanvas, antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.06;
+    renderer.toneMappingExposure = 1.1;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x9ba39d);
-    scene.fog = new THREE.FogExp2(0x9ea69f, 0.00048);
+    scene.background = new THREE.Color(0x9ca69e);
+    scene.fog = new THREE.FogExp2(0x9fa8a0, 0.00024);
 
-    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 1, 8000);
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 1, 16000);
 
-    const hemiLight = new THREE.HemisphereLight(0xeef2e6, 0x3b4a36, 1.05);
+    const hemiLight = new THREE.HemisphereLight(0xf1f5ea, 0x3a4a34, 1.12);
     scene.add(hemiLight);
 
-    const dirLight = new THREE.DirectionalLight(0xfff5d6, 1.75);
-    dirLight.position.set(650, 1150, 600);
+    const dirLight = new THREE.DirectionalLight(0xfff5d6, 1.85);
+    dirLight.position.set(1200, 1800, 1100);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
     dirLight.shadow.camera.near = 100;
-    dirLight.shadow.camera.far = 3600;
-    const d = 1600;
+    dirLight.shadow.camera.far = 5200;
+    const d = 2200;
     dirLight.shadow.camera.left = -d;
     dirLight.shadow.camera.right = d;
     dirLight.shadow.camera.top = d;
@@ -467,12 +464,11 @@
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    // Ufukta yumuşak güneş küresi
     const sunDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(140, 32),
+      new THREE.CircleGeometry(220, 32),
       new THREE.MeshBasicMaterial({ color: 0xfffbe6, fog: false })
     );
-    sunDisc.position.set(0, 1300, -3400);
+    sunDisc.position.set(0, 1800, -5600);
     scene.add(sunDisc);
 
     window.addEventListener("resize", () => {
@@ -481,66 +477,184 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    const WORLD_RADIUS = 2200;
-    const LANE_W = 44;
-    const STATION_COST = 20000;
-    const VIOLATION_MONEY_PENALTY = 20;
-    const VIOLATION_REP_PENALTY = 2;
+    function makeAsphaltTexture() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = "#2b3038";
+      g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 900; i++) {
+        const x = (i * 37) % 128;
+        const y = (i * 73) % 128;
+        g.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.08)";
+        g.fillRect(x, y, 2, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(90, 90);
+      return tex;
+    }
+
+    function makeGrassTexture() {
+      const c = document.createElement("canvas");
+      c.width = 128;
+      c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = "#3a5233";
+      g.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 700; i++) {
+        const x = (i * 53) % 128;
+        const y = (i * 29) % 128;
+        g.fillStyle = i % 3 === 0 ? "rgba(134, 239, 172, 0.06)" : "rgba(20, 40, 20, 0.1)";
+        g.fillRect(x, y, 3, 2);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(65, 65);
+      return tex;
+    }
+
+    const hRoadCoords = [-4600, -2800, -1000, 800, 2600, 4400];
+    const vRoadCoords = [-4600, -2600, -700, 1200, 3100, 4800];
 
     const roads = [
-      { x: -WORLD_RADIUS, y: -1580, w: WORLD_RADIUS * 2, h: LANE_W * 4, lanes: 4, dir: "h" },
-      { x: -WORLD_RADIUS, y: -520, w: WORLD_RADIUS * 2, h: LANE_W * 4, lanes: 4, dir: "h" },
-      { x: -WORLD_RADIUS, y: 540, w: WORLD_RADIUS * 2, h: LANE_W * 2, lanes: 2, dir: "h" },
-      { x: -WORLD_RADIUS, y: 1140, w: WORLD_RADIUS * 2, h: LANE_W * 4, lanes: 4, dir: "h" },
-
-      { x: -1560, y: -WORLD_RADIUS, w: LANE_W * 2, h: WORLD_RADIUS * 2, lanes: 2, dir: "v" },
-      { x: -780, y: -WORLD_RADIUS, w: LANE_W * 2, h: WORLD_RADIUS * 2, lanes: 2, dir: "v" },
-      { x: 740, y: -WORLD_RADIUS, w: LANE_W * 4, h: WORLD_RADIUS * 2, lanes: 4, dir: "v" },
-      { x: 1560, y: -WORLD_RADIUS, w: LANE_W * 2, h: WORLD_RADIUS * 2, lanes: 2, dir: "v" }
+      ...hRoadCoords.map((y, idx) => ({
+        x: -WORLD_RADIUS,
+        y,
+        w: WORLD_RADIUS * 2,
+        h: idx % 2 === 0 ? LANE_W * 4 : LANE_W * 2,
+        lanes: idx % 2 === 0 ? 4 : 2,
+        dir: "h"
+      })),
+      ...vRoadCoords.map((x, idx) => ({
+        x,
+        y: -WORLD_RADIUS,
+        w: idx % 2 === 1 ? LANE_W * 4 : LANE_W * 2,
+        h: WORLD_RADIUS * 2,
+        lanes: idx % 2 === 1 ? 4 : 2,
+        dir: "v"
+      }))
     ];
 
+    // Yatay ve dikey yol kenari kaldirim parcalari
+    const sidewalks = [];
+    for (const road of roads) {
+      if (road.dir === "h") {
+        sidewalks.push({ x: -WORLD_RADIUS, y: road.y - SIDEWALK_W, w: WORLD_RADIUS * 2, h: SIDEWALK_W });
+        sidewalks.push({ x: -WORLD_RADIUS, y: road.y + road.h, w: WORLD_RADIUS * 2, h: SIDEWALK_W });
+      } else {
+        sidewalks.push({ x: road.x - SIDEWALK_W, y: -WORLD_RADIUS, w: SIDEWALK_W, h: WORLD_RADIUS * 2 });
+        sidewalks.push({ x: road.x + road.w, y: -WORLD_RADIUS, w: SIDEWALK_W, h: WORLD_RADIUS * 2 });
+      }
+    }
+
     const rivers = [
-      { x: -120, y: -WORLD_RADIUS, w: 240, h: WORLD_RADIUS * 2 },
-      { x: -WORLD_RADIUS, y: -85, w: WORLD_RADIUS * 2, h: 170 }
+      { x: -160, y: -WORLD_RADIUS, w: 320, h: WORLD_RADIUS * 2 },
+      { x: -WORLD_RADIUS, y: -120, w: WORLD_RADIUS * 2, h: 240 }
     ];
 
     const bridges = [
-      { x: -135, y: -1590, w: 270, h: LANE_W * 4 + 20 },
-      { x: -135, y: -530, w: 270, h: LANE_W * 4 + 20 },
-      { x: -135, y: 530, w: 270, h: LANE_W * 2 + 20 },
-      { x: -135, y: 1130, w: 270, h: LANE_W * 4 + 20 },
-
-      { x: -1570, y: -95, w: LANE_W * 2 + 20, h: 190 },
-      { x: -790, y: -95, w: LANE_W * 2 + 20, h: 190 },
-      { x: 730, y: -95, w: LANE_W * 4 + 20, h: 190 },
-      { x: 1550, y: -95, w: LANE_W * 2 + 20, h: 190 }
+      ...hRoadCoords.map((y, idx) => ({
+        x: -180,
+        y: y - 12,
+        w: 360,
+        h: (idx % 2 === 0 ? LANE_W * 4 : LANE_W * 2) + 24
+      })),
+      ...vRoadCoords.map((x, idx) => ({
+        x: x - 12,
+        y: -140,
+        w: (idx % 2 === 1 ? LANE_W * 4 : LANE_W * 2) + 24,
+        h: 280
+      }))
     ];
 
-    const houses = [
-      { x: -1240, y: -1120, w: 74, h: 64, height: 48 },
-      { x: -460, y: -1160, w: 80, h: 68, height: 56 },
-      { x: 340, y: -1080, w: 72, h: 62, height: 44 },
-      { x: 1120, y: -1140, w: 76, h: 64, height: 52 },
-      { x: -1220, y: 240, w: 78, h: 66, height: 50 },
-      { x: 320, y: 260, w: 74, h: 62, height: 46 },
-      { x: -480, y: 820, w: 82, h: 66, height: 54 },
-      { x: 1100, y: 840, w: 76, h: 64, height: 48 }
-    ];
+    const houses = [];
+    const buildingTypes = ["cottage", "modern", "townhouse", "tower"];
+    const wallPalette = [0xb45309, 0x9a3412, 0xd97706, 0x475569, 0x78350f, 0x334155, 0xa16207, 0x64748b];
+    const roofPalette = [0xe2e8f0, 0xfdba74, 0x94a3b8, 0xfef08a, 0xcbd5e1];
+
+    function isInsideAnyRoadOrRiver(rx, ry, rw, rh) {
+      const pad = 42;
+      for (const rd of roads) {
+        if (rx - pad < rd.x + rd.w && rx + rw + pad > rd.x && ry - pad < rd.y + rd.h && ry + rh + pad > rd.y) {
+          return true;
+        }
+      }
+      for (const rv of rivers) {
+        if (rx - pad < rv.x + rv.w && rx + rw + pad > rv.x && ry - pad < rv.y + rv.h && ry + rh + pad > rv.y) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    let seedCounter = 1;
+    function pseudoRand() {
+      seedCounter = (seedCounter * 1664525 + 1013904223) % 4294967296;
+      return seedCounter / 4294967296;
+    }
+
+    const gridXEdges = [-5400, ...vRoadCoords, 5400];
+    const gridYEdges = [-5400, ...hRoadCoords, 5400];
+
+    for (let gx = 0; gx < gridXEdges.length - 1; gx++) {
+      for (let gy = 0; gy < gridYEdges.length - 1; gy++) {
+        const bx0 = gridXEdges[gx] + 250;
+        const bx1 = gridXEdges[gx + 1] - 130;
+        const by0 = gridYEdges[gy] + 250;
+        const by1 = gridYEdges[gy + 1] - 130;
+        if (bx1 - bx0 < 220 || by1 - by0 < 220) continue;
+
+        for (let hx = bx0; hx < bx1 - 90; hx += 155) {
+          for (let hy = by0; hy < by1 - 90; hy += 155) {
+            const jx = hx + (pseudoRand() - 0.5) * 28;
+            const jy = hy + (pseudoRand() - 0.5) * 28;
+            if (Math.hypot(jx + 45, jy + 45) > WORLD_RADIUS - 260) continue;
+            if (pseudoRand() < 0.14) continue;
+
+            const kind = buildingTypes[Math.floor(pseudoRand() * buildingTypes.length)];
+            const w = kind === "tower" ? 72 : kind === "modern" ? 96 : 78;
+            const h = kind === "tower" ? 72 : kind === "modern" ? 78 : 68;
+            const height =
+              kind === "tower" ? 135 + Math.floor(pseudoRand() * 85) :
+              kind === "modern" ? 68 + Math.floor(pseudoRand() * 34) :
+              kind === "townhouse" ? 56 + Math.floor(pseudoRand() * 24) :
+              44 + Math.floor(pseudoRand() * 16);
+
+            if (isInsideAnyRoadOrRiver(jx, jy, w, h)) continue;
+
+            houses.push({
+              x: jx,
+              y: jy,
+              w,
+              h,
+              height,
+              kind,
+              wallColor: wallPalette[Math.floor(pseudoRand() * wallPalette.length)],
+              roofColor: roofPalette[Math.floor(pseudoRand() * roofPalette.length)]
+            });
+          }
+        }
+      }
+    }
 
     const crosswalks = [
-      { x: -785, y: -525, w: LANE_W * 2 + 10, h: 14 },
-      { x: 735, y: -525, w: LANE_W * 4 + 10, h: 14 },
-      { x: 735, y: 1135, w: LANE_W * 4 + 10, h: 14 },
-      { x: -1565, y: 535, w: LANE_W * 2 + 10, h: 14 },
-      { x: 1555, y: -525, w: LANE_W * 2 + 10, h: 14 }
+      { x: -705, y: -1005, w: LANE_W * 4 + 10, h: 16 },
+      { x: 1195, y: -1005, w: LANE_W * 4 + 10, h: 16 },
+      { x: 1195, y: 2595, w: LANE_W * 4 + 10, h: 16 },
+      { x: -2605, y: 800, w: 16, h: LANE_W * 2 + 10 },
+      { x: 3095, y: -1005, w: LANE_W * 4 + 10, h: 16 }
     ];
 
     const trafficLights = [
-      { id: "tl1", x: -802, y: -540, zoneX: -780, zoneY: -520, zoneW: LANE_W * 2, zoneH: LANE_W * 4, phaseOffset: 0 },
-      { id: "tl2", x: 718, y: -540, zoneX: 740, zoneY: -520, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 2.5 },
-      { id: "tl3", x: 718, y: 1120, zoneX: 740, zoneY: 1140, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 5.0 },
-      { id: "tl4", x: -1582, y: 520, zoneX: -1560, zoneY: 540, zoneW: LANE_W * 2, zoneH: LANE_W * 2, phaseOffset: 1.5 },
-      { id: "tl5", x: 1538, y: -540, zoneX: 1560, zoneY: -520, zoneW: LANE_W * 2, zoneH: LANE_W * 4, phaseOffset: 4.0 }
+      { id: "tl1", x: -725, y: -1025, zoneX: -700, zoneY: -1000, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 0 },
+      { id: "tl2", x: 1175, y: -1025, zoneX: 1200, zoneY: -1000, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 2.5 },
+      { id: "tl3", x: 1175, y: 2575, zoneX: 1200, zoneY: 2600, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 5.0 },
+      { id: "tl4", x: -2625, y: 780, zoneX: -2600, zoneY: 800, zoneW: LANE_W * 2, zoneH: LANE_W * 2, phaseOffset: 1.5 },
+      { id: "tl5", x: 3075, y: -1025, zoneX: 3100, zoneY: -1000, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 4.0 }
     ];
 
     const state = {
@@ -559,15 +673,15 @@
     };
 
     const taxi = {
-      x: -700,
-      y: -470,
+      x: -560,
+      y: -940,
       angle: 0,
       speed: 0,
-      baseMaxSpeed: 320,
-      baseAccel: 370,
+      baseMaxSpeed: 420,
+      baseAccel: 480,
       baseTurnSpeed: 2.65,
-      w: 38,
-      h: 20,
+      w: 40,
+      h: 21,
       upgrades: {
         engine: 0,
         turbo: 0,
@@ -577,105 +691,75 @@
     };
 
     const upgradeDefs = [
-      {
-        key: "engine",
-        name: "Motor Hız Paketi",
-        desc: "Maksimum hızı artırır.",
-        maxLevel: 5,
-        costs: [350, 750, 1400, 2400, 3800]
-      },
-      {
-        key: "turbo",
-        name: "Turbo İvmelenme",
-        desc: "Kalkış ve hızlanma gücünü artırır.",
-        maxLevel: 4,
-        costs: [300, 650, 1200, 2100]
-      },
-      {
-        key: "handling",
-        name: "Spor Süspansiyon & Fren",
-        desc: "Viraj dönüşünü ve frenlemeyi keskinleştirir.",
-        maxLevel: 4,
-        costs: [280, 600, 1100, 1900]
-      },
-      {
-        key: "bodykit",
-        name: "Dış Modifiye Paketi",
-        desc: "Sarı rengi bozmadan tavan tabelası, şerit ve rüzgarlık ekler.",
-        maxLevel: 3,
-        costs: [450, 1000, 1800]
-      }
+      { key: "engine", name: "Motor Hız Paketi", desc: "Maksimum hızı artırır.", maxLevel: 5, costs: [350, 750, 1400, 2400, 3800] },
+      { key: "turbo", name: "Turbo İvmelenme", desc: "Kalkış ve hızlanma gücünü artırır.", maxLevel: 4, costs: [300, 650, 1200, 2100] },
+      { key: "handling", name: "Spor Süspansiyon & Fren", desc: "Viraj dönüşünü ve frenlemeyi keskinleştirir.", maxLevel: 4, costs: [280, 600, 1100, 1900] },
+      { key: "bodykit", name: "Dış Modifiye Paketi", desc: "Sarı rengi bozmadan tavan tabelası, şerit ve rüzgarlık ekler.", maxLevel: 3, costs: [450, 1000, 1800] }
     ];
 
-    function getMaxSpeed() {
-      return taxi.baseMaxSpeed + taxi.upgrades.engine * 50;
-    }
-    function getAccel() {
-      return taxi.baseAccel + taxi.upgrades.turbo * 68;
-    }
-    function getTurnSpeed() {
-      return taxi.baseTurnSpeed + taxi.upgrades.handling * 0.28;
-    }
-    function getBrakePower() {
-      return 430 + taxi.upgrades.handling * 72;
-    }
+    function getMaxSpeed() { return taxi.baseMaxSpeed + taxi.upgrades.engine * 65; }
+    function getAccel() { return taxi.baseAccel + taxi.upgrades.turbo * 85; }
+    function getTurnSpeed() { return taxi.baseTurnSpeed + taxi.upgrades.handling * 0.28; }
+    function getBrakePower() { return 540 + taxi.upgrades.handling * 85; }
 
+    // NPC yayalar kaldirim hizasinda yurur
     const npcs = [
-      { x: -700, y: -545, vx: 38, vy: 0, alert: 0 },
-      { x: 520, y: -545, vx: -42, vy: 0, alert: 0 },
-      { x: -805, y: 260, vx: 0, vy: 36, alert: 0 },
-      { x: 820, y: 515, vx: 44, vy: 0, alert: 0 },
-      { x: 1120, y: 1115, vx: -36, vy: 0, alert: 0 }
+      { x: -500, y: -1014, vx: 44, vy: 0, alert: 0 },
+      { x: 1400, y: -1014, vx: -46, vy: 0, alert: 0 },
+      { x: -714, y: 340, vx: 0, vy: 42, alert: 0 },
+      { x: 1320, y: 786, vx: 48, vy: 0, alert: 0 },
+      { x: 2400, y: 2586, vx: -42, vy: 0, alert: 0 }
     ];
 
     const trafficCars = [
-      { x: -450, y: -495, vx: 115, vy: 0, w: 36, h: 18, color: 0x60a5fa, stopped: 0 },
-      { x: 460, y: -405, vx: -125, vy: 0, w: 36, h: 18, color: 0xf87171, stopped: 0 },
-      { x: -758, y: 240, vx: 0, vy: 95, w: 18, h: 36, color: 0x34d399, stopped: 0 },
-      { x: 765, y: -260, vx: 0, vy: 110, w: 18, h: 36, color: 0xc084fc, stopped: 0 },
-      { x: 960, y: 1165, vx: 120, vy: 0, w: 36, h: 18, color: 0x38bdf8, stopped: 0 }
+      { x: -300, y: -965, vx: 150, vy: 0, w: 38, h: 19, color: 0x60a5fa, stopped: 0 },
+      { x: 1650, y: -860, vx: -155, vy: 0, w: 38, h: 19, color: 0xf87171, stopped: 0 },
+      { x: -675, y: 420, vx: 0, vy: 130, w: 19, h: 38, color: 0x34d399, stopped: 0 },
+      { x: 1245, y: -420, vx: 0, vy: 145, w: 19, h: 38, color: 0xc084fc, stopped: 0 },
+      { x: 2100, y: 2640, vx: 150, vy: 0, w: 38, h: 19, color: 0x38bdf8, stopped: 0 }
     ];
 
+    // Musterilerin bekleme noktalari (sideX, sideY) tam kaldirim uzerinde
     const passengerGroups = [
       {
         count: 1,
-        intro: "Merhaba kaptan, ben mimar Selin. Kuzey bulvarın doğusuna geçelim.",
+        intro: "Merhaba kaptan, ben mimar Selin. Doğu ana bulvarına geçelim.",
         farewell: "Tam vaktinde yetiştirdin, teşekkürler kaptan!",
-        pickup: { x: -520, y: -495, sideX: -520, sideY: -535 },
-        dropoff: { x: 1580, y: -475 },
-        baseFare: 420
+        pickup: { x: -380, y: -965, sideX: -380, sideY: -1014 },
+        dropoff: { x: 3160, y: -940 },
+        baseFare: 520
       },
       {
         count: 3,
-        intro: "Biz üniversite öğrencileriyiz, güneydeki kampüsten yurda gideceğiz.",
+        intro: "Biz üniversite öğrencileriyiz, güney bulvarından doğu caddesine gideceğiz.",
         farewell: "Eline sağlık abi, iyi çalışmalar!",
-        pickup: { x: -735, y: 1165, sideX: -805, sideY: 1165 },
-        dropoff: { x: 820, y: 560 },
-        baseFare: 560
+        pickup: { x: -660, y: 2640, sideX: -714, sideY: 2640 },
+        dropoff: { x: 1280, y: 830 },
+        baseFare: 680
       },
       {
         count: 1,
         intro: "İyi günler, ben doktor Kerem. Köprüden geçip kuzeydeki kliniğe yetişmem lazım.",
         farewell: "Çok sağ ol, rahat bir yolculuktu.",
-        pickup: { x: 820, y: 240, sideX: 820, sideY: 165 },
-        dropoff: { x: -735, y: -475 },
-        baseFare: 490
+        pickup: { x: 1280, y: 260, sideX: 1280, sideY: 166 },
+        dropoff: { x: -660, y: -940 },
+        baseFare: 600
       },
       {
         count: 4,
-        intro: "Biz iş arkadaşlarıyız, doğu hattından çıkıp batı bulvarındaki toplantıya gidiyoruz.",
+        intro: "Biz iş arkadaşlarıyız, doğu hattından çıkıp güney bulvarındaki toplantıya gidiyoruz.",
         farewell: "Hepimizi tek seferde yetiştirdin, sağ olasın!",
-        pickup: { x: 1580, y: 560, sideX: 1655, sideY: 560 },
-        dropoff: { x: -735, y: 1185 },
-        baseFare: 720
+        pickup: { x: 3160, y: 830, sideX: 3330, sideY: 830 },
+        dropoff: { x: -660, y: 2650 },
+        baseFare: 880
       },
       {
         count: 2,
-        intro: "Biz iki kardeşiz, nehir köprüsünden geçip güney bulvarına ineceğiz.",
+        intro: "Biz iki kardeşiz, nehir köprüsünden geçip doğu kavşağına ineceğiz.",
         farewell: "Teşekkür ederiz, kazasız belasız!",
-        pickup: { x: -1515, y: -475, sideX: -1585, sideY: -475 },
-        dropoff: { x: 1580, y: 1185 },
-        baseFare: 540
+        pickup: { x: -2540, y: -940, sideX: -2614, sideY: -940 },
+        dropoff: { x: 3160, y: 2650 },
+        baseFare: 660
       }
     ];
 
@@ -686,35 +770,46 @@
     const worldGroup = new THREE.Group();
     scene.add(worldGroup);
 
-    // Dairesel çimen zemin
-    const groundGeo = new THREE.CylinderGeometry(WORLD_RADIUS, WORLD_RADIUS, 6, 72);
-    const groundMat = new THREE.MeshStandardMaterial({ color: 0x3b5234, roughness: 0.92, metalness: 0.03 });
-    const groundMesh = new THREE.Mesh(groundGeo, groundMat);
-    groundMesh.position.y = -3.2;
+    const grassTex = makeGrassTexture();
+    const asphaltTex = makeAsphaltTexture();
+
+    const groundMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(WORLD_RADIUS, WORLD_RADIUS, 8, 84),
+      new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.9, metalness: 0.04 })
+    );
+    groundMesh.position.y = -4.2;
     groundMesh.receiveShadow = true;
     worldGroup.add(groundMesh);
 
-    const ringGeo = new THREE.RingGeometry(WORLD_RADIUS - 14, WORLD_RADIUS + 4, 80);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
-    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    const ringMesh = new THREE.Mesh(
+      new THREE.RingGeometry(WORLD_RADIUS - 22, WORLD_RADIUS + 6, 96),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+    );
     ringMesh.rotation.x = -Math.PI / 2;
-    ringMesh.position.y = 0.5;
+    ringMesh.position.y = 0.6;
     worldGroup.add(ringMesh);
 
-    // Nehirler
-    const riverMat = new THREE.MeshStandardMaterial({ color: 0x1e6f9f, roughness: 0.2, metalness: 0.35 });
+    const riverMat = new THREE.MeshStandardMaterial({ color: 0x1b6ca8, roughness: 0.16, metalness: 0.4 });
     for (const r of rivers) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 2.2, r.h), riverMat);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(r.w, 2.4, r.h), riverMat);
       m.position.set(r.x + r.w / 2, -1.2, r.y + r.h / 2);
       m.receiveShadow = true;
       worldGroup.add(m);
     }
 
-    // Yollar ve şeritler
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2f37, roughness: 0.85, metalness: 0.08 });
+    // Yukseltilmis 3D kaldirim seritleri
+    const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.78, metalness: 0.06 });
+    for (const sw of sidewalks) {
+      const sm = new THREE.Mesh(new THREE.BoxGeometry(sw.w, 2.6, sw.h), sidewalkMat);
+      sm.position.set(sw.x + sw.w / 2, 0.3, sw.y + sw.h / 2);
+      sm.receiveShadow = true;
+      worldGroup.add(sm);
+    }
+
+    const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.84, metalness: 0.08 });
     const lineMat = new THREE.MeshBasicMaterial({ color: 0xd1d5db });
     for (const road of roads) {
-      const rm = new THREE.Mesh(new THREE.BoxGeometry(road.w, 1.2, road.h), roadMat);
+      const rm = new THREE.Mesh(new THREE.BoxGeometry(road.w, 1.4, road.h), roadMat);
       rm.position.set(road.x + road.w / 2, -0.4, road.y + road.h / 2);
       rm.receiveShadow = true;
       worldGroup.add(rm);
@@ -722,143 +817,158 @@
       if (road.dir === "h") {
         for (let i = 1; i < road.lanes; i++) {
           const lz = road.y + i * LANE_W;
-          for (let sx = -WORLD_RADIUS + 40; sx < WORLD_RADIUS - 40; sx += 44) {
-            const lm = new THREE.Mesh(new THREE.BoxGeometry(18, 0.3, 2.2), lineMat);
-            lm.position.set(sx, 0.3, lz);
+          for (let sx = -WORLD_RADIUS + 80; sx < WORLD_RADIUS - 80; sx += 64) {
+            const lm = new THREE.Mesh(new THREE.BoxGeometry(24, 0.35, 2.6), lineMat);
+            lm.position.set(sx, 0.35, lz);
             worldGroup.add(lm);
           }
         }
       } else {
         for (let i = 1; i < road.lanes; i++) {
           const lx = road.x + i * LANE_W;
-          for (let sz = -WORLD_RADIUS + 40; sz < WORLD_RADIUS - 40; sz += 44) {
-            const lm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.3, 18), lineMat);
-            lm.position.set(lx, 0.3, sz);
+          for (let sz = -WORLD_RADIUS + 80; sz < WORLD_RADIUS - 80; sz += 64) {
+            const lm = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 24), lineMat);
+            lm.position.set(lx, 0.35, sz);
             worldGroup.add(lm);
           }
         }
       }
     }
 
-    // Yaya geçitleri
     const cwMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
     for (const cw of crosswalks) {
       if (cw.w >= cw.h) {
-        for (let sx = cw.x + 2; sx < cw.x + cw.w - 4; sx += 11) {
-          const cm = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.35, cw.h), cwMat);
-          cm.position.set(sx + 2.75, 0.4, cw.y + cw.h / 2);
+        for (let sx = cw.x + 2; sx < cw.x + cw.w - 4; sx += 12) {
+          const cm = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, cw.h), cwMat);
+          cm.position.set(sx + 3, 0.45, cw.y + cw.h / 2);
           worldGroup.add(cm);
         }
       } else {
-        for (let sy = cw.y + 2; sy < cw.y + cw.h - 4; sy += 11) {
-          const cm = new THREE.Mesh(new THREE.BoxGeometry(cw.w, 0.35, 5.5), cwMat);
-          cm.position.set(cw.x + cw.w / 2, 0.4, sy + 2.75);
+        for (let sy = cw.y + 2; sy < cw.y + cw.h - 4; sy += 12) {
+          const cm = new THREE.Mesh(new THREE.BoxGeometry(cw.w, 0.4, 6), cwMat);
+          cm.position.set(cw.x + cw.w / 2, 0.45, sy + 3);
           worldGroup.add(cm);
         }
       }
     }
 
-    // Köprüler ve metal yol bariyerleri (görseldeki gibi)
     const bridgeMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.7 });
     const railMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.65, roughness: 0.35 });
     for (const b of bridges) {
-      const bm = new THREE.Mesh(new THREE.BoxGeometry(b.w, 4.5, b.h), bridgeMat);
-      bm.position.set(b.x + b.w / 2, 1.4, b.y + b.h / 2);
+      const bm = new THREE.Mesh(new THREE.BoxGeometry(b.w, 5, b.h), bridgeMat);
+      bm.position.set(b.x + b.w / 2, 1.5, b.y + b.h / 2);
       bm.castShadow = true;
       bm.receiveShadow = true;
       worldGroup.add(bm);
     }
 
-    for (const road of roads) {
-      for (let pos = -1900; pos <= 1900; pos += 190) {
-        if (Math.hypot(pos, road.y) > WORLD_RADIUS - 120) continue;
-        if (road.dir === "h") {
-          const rail1 = new THREE.Mesh(new THREE.BoxGeometry(84, 3.2, 2.2), railMat);
-          rail1.position.set(pos, 2.2, road.y - 6);
-          rail1.castShadow = true;
-          worldGroup.add(rail1);
-        }
+    for (const yPos of hRoadCoords) {
+      for (let pos = -5200; pos <= 5200; pos += 280) {
+        if (Math.hypot(pos, yPos) > WORLD_RADIUS - 220) continue;
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(105, 3.6, 2.4), railMat);
+        rail.position.set(pos, 2.4, yPos - SIDEWALK_W - 6);
+        rail.castShadow = true;
+        worldGroup.add(rail);
       }
     }
 
-    // Görseldeki çam ağaçları (yeşil alanlarda seyrek ve doğal)
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x23472b, roughness: 0.85 });
-    const pineSpots = [
-      [-1050, -900], [-320, -920], [450, -900], [1250, -880],
-      [-1150, 180], [420, 200], [-360, 740], [1180, 760],
-      [-1080, 1450], [-280, 1480], [520, 1460], [1240, 1420]
-    ];
-    for (const [px, pz] of pineSpots) {
-      const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 3.6, 14, 7), trunkMat);
-      trunk.position.y = 7;
-      trunk.castShadow = true;
-      tree.add(trunk);
-
-      for (let tier = 0; tier < 3; tier++) {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(15 - tier * 3.5, 22, 8), pineMat);
-        cone.position.y = 20 + tier * 11;
-        cone.castShadow = true;
-        tree.add(cone);
-      }
-      tree.position.set(px, 0, pz);
-      worldGroup.add(tree);
-    }
-
-    // Yeşil alanlardaki azınlık 3D evler
-    const houseWallMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 });
-    const houseRoofMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.68 });
+    const winMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
     for (const h of houses) {
       const hg = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(h.w, h.height, h.h), houseWallMat);
+      const wallM = new THREE.MeshStandardMaterial({ color: h.wallColor, roughness: 0.76, metalness: 0.08 });
+      const roofM = new THREE.MeshStandardMaterial({ color: h.roofColor, roughness: 0.65 });
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(h.w, h.height, h.h), wallM);
       body.position.y = h.height / 2;
       body.castShadow = true;
       body.receiveShadow = true;
       hg.add(body);
 
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(h.w, h.h) * 0.68, 22, 4), houseRoofMat);
-      roof.position.y = h.height + 11;
-      roof.rotation.y = Math.PI / 4;
-      roof.castShadow = true;
-      hg.add(roof);
+      if (h.kind === "cottage" || h.kind === "townhouse") {
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(h.w, h.h) * 0.72, 24, 4), roofM);
+        roof.position.y = h.height + 12;
+        roof.rotation.y = Math.PI / 4;
+        roof.castShadow = true;
+        hg.add(roof);
+      } else if (h.kind === "modern") {
+        const parapet = new THREE.Mesh(new THREE.BoxGeometry(h.w + 4, 5, h.h + 4), roofM);
+        parapet.position.y = h.height + 2.5;
+        parapet.castShadow = true;
+        hg.add(parapet);
+      } else {
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(h.w * 0.78, 10, h.h * 0.78), roofM);
+        cap.position.y = h.height + 5;
+        cap.castShadow = true;
+        hg.add(cap);
+      }
+
+      const winCount = h.kind === "tower" ? 3 : 2;
+      for (let wy = 16; wy < h.height - 10; wy += 24) {
+        for (let wi = 0; wi < winCount; wi++) {
+          const offset = (wi - (winCount - 1) / 2) * 20;
+          const pane = new THREE.Mesh(new THREE.PlaneGeometry(7, 8), winMat);
+          pane.position.set(offset, wy, h.h / 2 + 0.4);
+          hg.add(pane);
+        }
+      }
 
       hg.position.set(h.x + h.w / 2, 0, h.y + h.h / 2);
       worldGroup.add(hg);
     }
 
-    // Taksi Durağı binası
-    const stationGroup = new THREE.Group();
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x22462a, roughness: 0.85 });
+    for (let i = 0; i < 42; i++) {
+      const ang = (i / 42) * Math.PI * 2;
+      const rad = 1100 + ((i * 971) % 4600);
+      const tx = Math.cos(ang) * rad;
+      const tz = Math.sin(ang) * rad;
+      if (isInsideAnyRoadOrRiver(tx - 16, tz - 16, 32, 32)) continue;
+      if (houses.some((h) => Math.hypot(h.x + h.w / 2 - tx, h.y + h.h / 2 - tz) < 90)) continue;
+
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.8, 15, 7), trunkMat);
+      trunk.position.y = 7.5;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      for (let tier = 0; tier < 3; tier++) {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(16 - tier * 3.8, 24, 8), pineMat);
+        cone.position.y = 22 + tier * 12;
+        cone.castShadow = true;
+        tree.add(cone);
+      }
+      tree.position.set(tx, 0, tz);
+      worldGroup.add(tree);
+    }
+
     const stationMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
-    const stationMesh = new THREE.Mesh(new THREE.BoxGeometry(130, 44, 65), stationMat);
-    stationMesh.position.y = 22;
+    const stationMesh = new THREE.Mesh(new THREE.BoxGeometry(140, 48, 72), stationMat);
+    stationMesh.position.set(-560, 24, -1080);
     stationMesh.castShadow = true;
     stationMesh.receiveShadow = true;
-    stationGroup.add(stationMesh);
-    stationGroup.position.set(-705, 0, -572);
-    worldGroup.add(stationGroup);
+    worldGroup.add(stationMesh);
 
-    // 3D Trafik Işıkları
     const lightMeshes = [];
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
     for (const tl of trafficLights) {
       const tg = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.6, 34, 8), poleMat);
-      pole.position.y = 17;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.8, 36, 8), poleMat);
+      pole.position.y = 18;
       pole.castShadow = true;
       tg.add(pole);
 
-      const box = new THREE.Mesh(new THREE.BoxGeometry(8, 16, 8), poleMat);
-      box.position.y = 33;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(9, 17, 9), poleMat);
+      box.position.y = 35;
       tg.add(box);
 
-      const bulbGeo = new THREE.SphereGeometry(2.5, 10, 10);
+      const bulbGeo = new THREE.SphereGeometry(2.7, 10, 10);
       const redBulb = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: 0x3f1d1d }));
-      redBulb.position.set(0, 38, 4.5);
+      redBulb.position.set(0, 40, 5);
       const yelBulb = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: 0x423b14 }));
-      yelBulb.position.set(0, 33, 4.5);
+      yelBulb.position.set(0, 35, 5);
       const grnBulb = new THREE.Mesh(bulbGeo, new THREE.MeshBasicMaterial({ color: 0x143822 }));
-      grnBulb.position.set(0, 28, 4.5);
+      grnBulb.position.set(0, 30, 5);
 
       tg.add(redBulb, yelBulb, grnBulb);
       tg.position.set(tl.x, 0, tl.y);
@@ -866,84 +976,95 @@
       lightMeshes.push({ tl, redBulb, yelBulb, grnBulb });
     }
 
-    // 3D Taksi (Rengi her zaman sabit sarı: 0xfacc15)
     const taxiGroup = new THREE.Group();
-    const taxiBodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.25 });
+    const taxiBodyMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.34, metalness: 0.25 });
     const taxiCabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
 
-    const taxiChassis = new THREE.Mesh(new THREE.BoxGeometry(taxi.w, 9, taxi.h), taxiBodyMat);
-    taxiChassis.position.y = 5.5;
+    const taxiChassis = new THREE.Mesh(new THREE.BoxGeometry(taxi.w, 9.5, taxi.h), taxiBodyMat);
+    taxiChassis.position.y = 6.5;
     taxiChassis.castShadow = true;
     taxiGroup.add(taxiChassis);
 
-    const taxiCabin = new THREE.Mesh(new THREE.BoxGeometry(18, 6.5, taxi.h - 4), taxiCabinMat);
-    taxiCabin.position.set(-2, 12.5, 0);
+    const taxiCabin = new THREE.Mesh(new THREE.BoxGeometry(19, 7, taxi.h - 4), taxiCabinMat);
+    taxiCabin.position.set(-2, 13.5, 0);
     taxiCabin.castShadow = true;
     taxiGroup.add(taxiCabin);
 
-    const bodykitSign = new THREE.Mesh(new THREE.BoxGeometry(8, 3, 10), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-    bodykitSign.position.set(-2, 17, 0);
+    const wheelPositions = [
+      [-12, 4, -taxi.h / 2 - 1],
+      [-12, 4, taxi.h / 2 + 1],
+      [12, 4, -taxi.h / 2 - 1],
+      [12, 4, taxi.h / 2 + 1]
+    ];
+    for (const [wx, wy, wz] of wheelPositions) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 3, 12), wheelMat);
+      wheel.rotation.x = Math.PI / 2;
+      wheel.position.set(wx, wy, wz);
+      wheel.castShadow = true;
+      taxiGroup.add(wheel);
+    }
+
+    const bodykitSign = new THREE.Mesh(new THREE.BoxGeometry(8.5, 3.2, 10.5), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    bodykitSign.position.set(-2, 18.2, 0);
     bodykitSign.visible = false;
     taxiGroup.add(bodykitSign);
 
-    const bodykitStripe = new THREE.Mesh(new THREE.BoxGeometry(taxi.w + 0.4, 1.2, 4), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
-    bodykitStripe.position.set(0, 10.2, 0);
+    const bodykitStripe = new THREE.Mesh(new THREE.BoxGeometry(taxi.w + 0.4, 1.3, 4.5), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+    bodykitStripe.position.set(0, 11.4, 0);
     bodykitStripe.visible = false;
     taxiGroup.add(bodykitStripe);
 
-    const bodykitSpoiler = new THREE.Mesh(new THREE.BoxGeometry(5, 7, taxi.h + 4), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
-    bodykitSpoiler.position.set(-taxi.w / 2 - 2, 12, 0);
+    const bodykitSpoiler = new THREE.Mesh(new THREE.BoxGeometry(5.5, 7.5, taxi.h + 4.5), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
+    bodykitSpoiler.position.set(-taxi.w / 2 - 2.5, 13, 0);
     bodykitSpoiler.visible = false;
     taxiGroup.add(bodykitSpoiler);
 
-    const monsterBadge = new THREE.Mesh(new THREE.BoxGeometry(4, 3, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    monsterBadge.position.set(taxi.w / 2 - 3, 10.5, 0);
+    const monsterBadge = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.2, 12.5), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    monsterBadge.position.set(taxi.w / 2 - 3, 11.6, 0);
     monsterBadge.visible = false;
     taxiGroup.add(monsterBadge);
 
     scene.add(taxiGroup);
 
-    // 3D Trafik Araçları
     const carMeshes = trafficCars.map((c) => {
       const m = new THREE.Mesh(
-        new THREE.BoxGeometry(c.w, 8.5, c.h),
+        new THREE.BoxGeometry(c.w, 9, c.h),
         new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.45, metalness: 0.2 })
       );
-      m.position.y = 5;
+      m.position.y = 5.5;
       m.castShadow = true;
       scene.add(m);
       return m;
     });
 
-    // 3D NPC Yayalar
     const npcMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
     const npcMeshes = npcs.map(() => {
-      const m = new THREE.Mesh(new THREE.CapsuleGeometry(3.2, 8, 4, 8), npcMat);
-      m.position.y = 7.2;
+      const m = new THREE.Mesh(new THREE.CapsuleGeometry(3.4, 8.5, 4, 8), npcMat);
+      m.position.y = 8.6;
       m.castShadow = true;
       scene.add(m);
       return m;
     });
 
-    // Yol Kenarındaki Bekleyen Yolcular (1-4 kişi)
+    // Kaldirimda bekleyen musteriler (1-4 kisi)
     const passengerMeshes = [];
     const passMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4, emissive: 0x052e16 });
     for (let i = 0; i < 4; i++) {
-      const pm = new THREE.Mesh(new THREE.CapsuleGeometry(3.4, 8.5, 4, 8), passMat);
+      const pm = new THREE.Mesh(new THREE.CapsuleGeometry(3.6, 9, 4, 8), passMat);
       pm.castShadow = true;
       scene.add(pm);
       passengerMeshes.push(pm);
     }
 
-    // Hedef Halkası ve Yön Oku
     const targetRingMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide });
-    const targetRing = new THREE.Mesh(new THREE.RingGeometry(20, 30, 32), targetRingMat);
+    const targetRing = new THREE.Mesh(new THREE.RingGeometry(22, 33, 32), targetRingMat);
     targetRing.rotation.x = -Math.PI / 2;
-    targetRing.position.y = 0.8;
+    targetRing.position.y = 0.9;
     scene.add(targetRing);
 
     const arrowCone = new THREE.Mesh(
-      new THREE.ConeGeometry(5.5, 13, 12),
+      new THREE.ConeGeometry(6, 14, 12),
       new THREE.MeshBasicMaterial({ color: 0x4ade80 })
     );
     arrowCone.rotation.x = Math.PI / 2;
@@ -954,7 +1075,7 @@
       new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
     );
     hornRing.rotation.x = -Math.PI / 2;
-    hornRing.position.y = 1.2;
+    hornRing.position.y = 1.3;
     hornRing.visible = false;
     scene.add(hornRing);
 
@@ -965,9 +1086,9 @@
 
     function announceNewPickup() {
       const label = activeGroup.count === 1
-        ? "1 Yolcu Yol Kenarında"
-        : `${activeGroup.count} Kişilik Grup Yol Kenarında`;
-      setBanner(label, "Yol kenarındaki yeşil yolculara yanaş ve al.");
+        ? "1 Müşteri Kaldırımda"
+        : `${activeGroup.count} Kişilik Grup Kaldırımda`;
+      setBanner(label, "Kaldırımda bekleyen yeşil müşterilere yanaş ve al.");
       passCountEl.textContent = "0";
     }
 
@@ -1071,7 +1192,7 @@
         state.stationOwned = true;
         stationMat.color.setHex(0xfacc15);
         garageModalEl.classList.remove("active");
-        victoryStatsEl.textContent = `Sıfır para ve sıfır ün ile başladığın 3D Nehir Kenti'nde ${state.reputation} Ün puanına ulaşarak 20.000 TL'lik Nehir Kenti Taksi Durağı'nı satın aldın ve oyunu tamamladın!`;
+        victoryStatsEl.textContent = `Sıfır para ve sıfır ün ile başladığın 3 kat büyütülmüş Nehir Kenti'nde ${state.reputation} Ün puanına ulaşarak 20.000 TL'lik Nehir Kenti Taksi Durağı'nı satın aldın ve oyunu tamamladın!`;
         victoryModalEl.classList.add("active");
       }
     });
@@ -1090,8 +1211,8 @@
       state.trafficMonster = false;
       state.paused = false;
       stationMat.color.setHex(0x475569);
-      taxi.x = -700;
-      taxi.y = -470;
+      taxi.x = -560;
+      taxi.y = -940;
       taxi.angle = 0;
       taxi.speed = 0;
       taxi.upgrades = { engine: 0, turbo: 0, handling: 0, bodykit: 0 };
@@ -1105,16 +1226,12 @@
     function triggerHorn() {
       if (state.paused || state.sleeping) return;
       state.hornTimer = 0.6;
-      setBanner("Korna Çalındı", "Yakındaki yayalar, yol kenarındaki yolcular ve araçlar tepki veriyor.");
+      setBanner("Korna Çalındı", "Kaldırımdaki müşteriler, yayalar ve araçlar tepki veriyor.");
       for (const npc of npcs) {
-        if (Math.hypot(npc.x - taxi.x, npc.y - taxi.y) < 280) {
-          npc.alert = 1.6;
-        }
+        if (Math.hypot(npc.x - taxi.x, npc.y - taxi.y) < 340) npc.alert = 1.6;
       }
       for (const car of trafficCars) {
-        if (Math.hypot(car.x - taxi.x, car.y - taxi.y) < 280) {
-          car.stopped = 1.5;
-        }
+        if (Math.hypot(car.x - taxi.x, car.y - taxi.y) < 340) car.stopped = 1.5;
       }
     }
 
@@ -1126,24 +1243,14 @@
         triggerHorn();
       }
     });
-    window.addEventListener("keyup", (e) => {
-      keys[e.key] = false;
-    });
+    window.addEventListener("keyup", (e) => { keys[e.key] = false; });
 
     const touchState = { left: false, right: false, gas: false, brake: false };
 
     function bindHoldButton(btnId, stateKey) {
       const btn = document.getElementById(btnId);
-      const press = (e) => {
-        e.preventDefault();
-        touchState[stateKey] = true;
-        btn.classList.add("pressed");
-      };
-      const release = (e) => {
-        e.preventDefault();
-        touchState[stateKey] = false;
-        btn.classList.remove("pressed");
-      };
+      const press = (e) => { e.preventDefault(); touchState[stateKey] = true; btn.classList.add("pressed"); };
+      const release = (e) => { e.preventDefault(); touchState[stateKey] = false; btn.classList.remove("pressed"); };
       btn.addEventListener("touchstart", press, { passive: false });
       btn.addEventListener("touchend", release, { passive: false });
       btn.addEventListener("touchcancel", release, { passive: false });
@@ -1230,7 +1337,7 @@
       else if (brakeInput) taxi.speed -= getBrakePower() * dt;
       else taxi.speed *= Math.pow(0.25, dt);
 
-      taxi.speed = Math.max(-130, Math.min(getMaxSpeed(), taxi.speed));
+      taxi.speed = Math.max(-160, Math.min(getMaxSpeed(), taxi.speed));
 
       if (Math.abs(taxi.speed) > 8) {
         const dirSign = taxi.speed >= 0 ? 1 : -1;
@@ -1239,11 +1346,11 @@
 
       const nextX = taxi.x + Math.cos(taxi.angle) * taxi.speed * dt;
       const nextY = taxi.y + Math.sin(taxi.angle) * taxi.speed * dt;
-      const circlePos = clampToCircle(nextX, nextY, WORLD_RADIUS - 28);
+      const circlePos = clampToCircle(nextX, nextY, WORLD_RADIUS - 48);
 
       let hitHouse = false;
       for (const h of houses) {
-        if (rectOverlap(circlePos.x - 15, circlePos.y - 15, 30, 30, h.x, h.y, h.w, h.h)) {
+        if (rectOverlap(circlePos.x - 16, circlePos.y - 16, 32, 32, h.x, h.y, h.w, h.h)) {
           hitHouse = true;
           break;
         }
@@ -1251,13 +1358,13 @@
 
       if (hitHouse) {
         taxi.speed = -taxi.speed * 0.45;
-        taxi.x -= Math.cos(taxi.angle) * 12;
-        taxi.y -= Math.sin(taxi.angle) * 12;
+        taxi.x -= Math.cos(taxi.angle) * 14;
+        taxi.y -= Math.sin(taxi.angle) * 14;
         if (state.houseHitCooldown <= 0) {
           state.houseHitCooldown = 1.2;
           state.money = Math.max(0, state.money - VIOLATION_MONEY_PENALTY);
           state.reputation = Math.max(0, state.reputation - VIOLATION_REP_PENALTY);
-          setBanner("Eve Çarptın!", `Yeşil alandaki eve çarptın: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`);
+          setBanner("Eve Çarptın!", `Binalardan birine çarptın: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`);
         }
       } else if (isInRiver(circlePos.x, circlePos.y) && !isOnBridge(circlePos.x, circlePos.y)) {
         taxi.speed = -taxi.speed * 0.4;
@@ -1273,7 +1380,7 @@
         for (const tl of trafficLights) {
           if (
             getLightState(tl.phaseOffset) === "red" &&
-            rectOverlap(taxi.x - 12, taxi.y - 12, 24, 24, tl.zoneX, tl.zoneY, tl.zoneW, tl.zoneH)
+            rectOverlap(taxi.x - 14, taxi.y - 14, 28, 28, tl.zoneX, tl.zoneY, tl.zoneW, tl.zoneH)
           ) {
             state.lightPenaltyCooldown = 2.0;
             state.money = Math.max(0, state.money - VIOLATION_MONEY_PENALTY);
@@ -1285,30 +1392,29 @@
       }
 
       for (const car of trafficCars) {
-        if (rectOverlap(taxi.x - 16, taxi.y - 16, 32, 32, car.x, car.y, car.w, car.h)) {
+        if (rectOverlap(taxi.x - 18, taxi.y - 18, 36, 36, car.x, car.y, car.w, car.h)) {
           taxi.speed = -taxi.speed * 0.5;
           state.money = Math.max(0, state.money - 15);
           state.reputation = Math.max(0, state.reputation - 1);
           setBanner("Kaza Cezası", "Başka bir araca çarptın: -15 TL, -1 Ün.");
-          taxi.x -= Math.cos(taxi.angle) * 14;
-          taxi.y -= Math.sin(taxi.angle) * 14;
+          taxi.x -= Math.cos(taxi.angle) * 16;
+          taxi.y -= Math.sin(taxi.angle) * 16;
         }
       }
 
-      // Bahşiş sistemi kaldırıldı: kazanç yalnızca taban ücret + ün çarpanı üzerinden hesaplanır
       if (phase === "to_pickup") {
         const d1 = Math.hypot(taxi.x - activeGroup.pickup.x, taxi.y - activeGroup.pickup.y);
         const d2 = Math.hypot(taxi.x - activeGroup.pickup.sideX, taxi.y - activeGroup.pickup.sideY);
-        if (d1 < 56 || d2 < 60) {
+        if (d1 < 64 || d2 < 72) {
           phase = "to_dropoff";
           passCountEl.textContent = String(activeGroup.count);
-          const tag = activeGroup.count === 1 ? "Tek Yolcu (1 Kişi)" : `Grup Yolcu (${activeGroup.count} Kişi)`;
+          const tag = activeGroup.count === 1 ? "Tek Müşteri (1 Kişi)" : `Grup Müşteri (${activeGroup.count} Kişi)`;
           setBanner(tag, `"${activeGroup.intro}"`);
         }
       } else if (phase === "to_dropoff") {
-        if (Math.hypot(taxi.x - activeGroup.dropoff.x, taxi.y - activeGroup.dropoff.y) < 56) {
+        if (Math.hypot(taxi.x - activeGroup.dropoff.x, taxi.y - activeGroup.dropoff.y) < 64) {
           const repBonus = 1 + Math.floor(state.reputation / 8);
-          const earned = activeGroup.baseFare + repBonus * 35;
+          const earned = activeGroup.baseFare + repBonus * 45;
           const repGain = activeGroup.count * 2;
           state.money += earned;
           state.reputation += repGain;
@@ -1334,7 +1440,7 @@
         const npc = npcs[i];
         const mul = npc.alert > 0 ? 0.25 : 1;
         if (npc.alert > 0) npc.alert -= dt;
-        const pos = clampToCircle(npc.x + npc.vx * mul * dt, npc.y + npc.vy * mul * dt, WORLD_RADIUS - 120);
+        const pos = clampToCircle(npc.x + npc.vx * mul * dt, npc.y + npc.vy * mul * dt, WORLD_RADIUS - 260);
         if (pos.hitEdge) {
           npc.vx *= -1;
           npc.vy *= -1;
@@ -1342,7 +1448,7 @@
           npc.x = pos.x;
           npc.y = pos.y;
         }
-        npcMeshes[i].position.set(npc.x, 7.2, npc.y);
+        npcMeshes[i].position.set(npc.x, 8.6, npc.y);
       }
 
       for (let i = 0; i < trafficCars.length; i++) {
@@ -1350,7 +1456,7 @@
         if (car.stopped > 0) {
           car.stopped -= dt;
         } else {
-          const pos = clampToCircle(car.x + car.vx * dt, car.y + car.vy * dt, WORLD_RADIUS - 120);
+          const pos = clampToCircle(car.x + car.vx * dt, car.y + car.vy * dt, WORLD_RADIUS - 260);
           if (pos.hitEdge) {
             car.vx *= -1;
             car.vy *= -1;
@@ -1359,7 +1465,7 @@
             car.y = pos.y;
           }
         }
-        carMeshes[i].position.set(car.x + car.w / 2, 5, car.y + car.h / 2);
+        carMeshes[i].position.set(car.x + car.w / 2, 5.5, car.y + car.h / 2);
       }
 
       for (const lm of lightMeshes) {
@@ -1386,28 +1492,28 @@
       rctx.fillStyle = "#243028";
       rctx.fillRect(0, 0, rw, rh);
 
-      rctx.fillStyle = "#1e6f9f";
+      rctx.fillStyle = "#1b6ca8";
       for (const r of rivers) {
         rctx.fillRect(cx + r.x * scale, cy + r.y * scale, Math.max(2, r.w * scale), Math.max(2, r.h * scale));
       }
 
-      rctx.fillStyle = "#64748b";
+      rctx.fillStyle = "#94a3b8";
       for (const road of roads) {
         rctx.fillRect(cx + road.x * scale, cy + road.y * scale, Math.max(1.5, road.w * scale), Math.max(1.5, road.h * scale));
       }
 
-      rctx.fillStyle = "#b45309";
+      rctx.fillStyle = "#f97316";
       for (const h of houses) {
-        rctx.fillRect(cx + h.x * scale, cy + h.y * scale, 2.5, 2.5);
+        rctx.fillRect(cx + h.x * scale, cy + h.y * scale, 2, 2);
       }
 
       rctx.beginPath();
       rctx.arc(cx + target.x * scale, cy + target.y * scale, 3.8, 0, Math.PI * 2);
-      rctx.fillStyle = phase === "to_pickup" ? "#22c55e" : "#f97316";
+      rctx.fillStyle = phase === "to_pickup" ? "#22c55e" : "#fb923c";
       rctx.fill();
 
       rctx.beginPath();
-      rctx.arc(cx + taxi.x * scale, cy + taxi.y * scale, 3.2, 0, Math.PI * 2);
+      rctx.arc(cx + taxi.x * scale, cy + taxi.y * scale, 3.4, 0, Math.PI * 2);
       rctx.fillStyle = "#facc15";
       rctx.fill();
 
@@ -1424,9 +1530,10 @@
       monsterBadge.visible = state.trafficMonster;
 
       const target = phase === "to_pickup" ? activeGroup.pickup : activeGroup.dropoff;
-      targetRing.position.set(target.x, 0.8, target.y);
+      targetRing.position.set(target.x, 0.9, target.y);
       targetRingMat.color.setHex(phase === "to_pickup" ? 0x22c55e : 0xf97316);
 
+      // Musteriler kaldirim seviyesinde (y = 9.0) bekler
       for (let i = 0; i < 4; i++) {
         const pm = passengerMeshes[i];
         if (phase === "to_pickup" && i < activeGroup.count) {
@@ -1436,7 +1543,7 @@
           const bob = state.hornTimer > 0 ? Math.sin(now * 0.04) * 3 : Math.sin(now * 0.005) * 1.4;
           pm.position.set(
             activeGroup.pickup.sideX + (col === 0 ? -8 : 8),
-            7.5 + bob,
+            9.0 + bob,
             activeGroup.pickup.sideY + row * 12
           );
         } else {
@@ -1445,34 +1552,38 @@
       }
 
       const ang = Math.atan2(target.y - taxi.y, target.x - taxi.x);
-      arrowCone.position.set(taxi.x + Math.cos(ang) * 44, 16, taxi.y + Math.sin(ang) * 44);
+      const arrowPos = clampToCircle(
+        taxi.x + Math.cos(ang) * 48,
+        taxi.y + Math.sin(ang) * 48,
+        WORLD_RADIUS - 30
+      );
+      arrowCone.position.set(arrowPos.x, 18, arrowPos.y);
       arrowCone.rotation.z = -(ang - Math.PI / 2);
       arrowCone.material.color.setHex(phase === "to_pickup" ? 0x4ade80 : 0xfb923c);
 
       if (state.hornTimer > 0) {
         hornRing.visible = true;
-        const s = 60 + (0.6 - state.hornTimer) * 260;
+        const s = 70 + (0.6 - state.hornTimer) * 280;
         hornRing.scale.set(s, s, 1);
-        hornRing.position.set(taxi.x, 1.2, taxi.y);
+        hornRing.position.set(taxi.x, 1.3, taxi.y);
       } else {
         hornRing.visible = false;
       }
 
-      // Gözden bakış yok: yalnızca 3D yakın takip veya 3D üst açı
       if (state.chaseCam) {
-        const backDist = 155;
+        const backDist = 175;
         const camX = taxi.x - Math.cos(taxi.angle) * backDist;
         const camZ = taxi.y - Math.sin(taxi.angle) * backDist;
-        camera.position.lerp(new THREE.Vector3(camX, 92, camZ), 0.14);
-        camera.lookAt(taxi.x + Math.cos(taxi.angle) * 40, 12, taxi.y + Math.sin(taxi.angle) * 40);
+        camera.position.lerp(new THREE.Vector3(camX, 105, camZ), 0.14);
+        camera.lookAt(taxi.x + Math.cos(taxi.angle) * 45, 14, taxi.y + Math.sin(taxi.angle) * 45);
       } else {
-        camera.position.lerp(new THREE.Vector3(taxi.x, 380, taxi.y + 230), 0.14);
+        camera.position.lerp(new THREE.Vector3(taxi.x, 440, taxi.y + 260), 0.14);
         camera.lookAt(taxi.x, 0, taxi.y);
       }
 
-      dirLight.position.set(taxi.x + 650, 1100, taxi.y + 550);
+      dirLight.position.set(taxi.x + 1100, 1750, taxi.y + 950);
       dirLight.target.position.set(taxi.x, 0, taxi.y);
-      sunDisc.position.set(taxi.x + 700, 1250, taxi.y - 2600);
+      sunDisc.position.set(taxi.x + 1200, 1750, taxi.y - 4800);
 
       drawRadar(target);
       moneyEl.textContent = state.money;
