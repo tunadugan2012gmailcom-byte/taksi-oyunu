@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nehir Kenti Taksi - Büyük Şehir, Işıklar ve Yolcular</title>
+  <title>Nehir Kenti Taksi - Dairesel Harita ve Trafik Canavarı</title>
   <style>
     * {
       box-sizing: border-box;
@@ -100,11 +100,11 @@
       left: 16px;
       bottom: 100px;
       z-index: 14;
-      width: 148px;
-      height: 112px;
+      width: 126px;
+      height: 126px;
       background: rgba(10, 15, 24, 0.88);
       border: 2px solid rgba(250, 204, 21, 0.45);
-      border-radius: 12px;
+      border-radius: 50%;
       overflow: hidden;
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
     }
@@ -200,7 +200,7 @@
     }
     .modal-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 450px;
       background: #111827;
       border: 1px solid rgba(250, 204, 21, 0.45);
       border-radius: 16px;
@@ -319,12 +319,12 @@
       <div>Saat: <strong id="clockVal">06:00</strong></div>
       <div id="modeVal">Çalışma Zamanı</div>
     </div>
-    <button class="garage-open-btn" id="openGarageBtn">GARAJ / MODİFİYE</button>
+    <button class="garage-open-btn" id="openGarageBtn">GARAJ / MAĞAZA</button>
   </div>
 
   <!-- Mini Harita (Radar) -->
-  <div class="radar-box" title="Şehir Radarı">
-    <canvas id="radarCanvas" width="148" height="112"></canvas>
+  <div class="radar-box" title="Dairesel Şehir Radarı">
+    <canvas id="radarCanvas" width="126" height="126"></canvas>
   </div>
 
   <!-- Sol Alt: Yön Tuşları -->
@@ -350,15 +350,15 @@
     </div>
   </div>
 
-  <!-- Garaj / Modifiye ve Durak Satın Alma Menüsü -->
+  <!-- Garaj / Mağaza ve Durak Satın Alma Menüsü -->
   <div class="modal-overlay" id="garageModal">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Taksi Garajı & Modifiye</h2>
+        <h2>Taksi Garajı & Mağaza</h2>
         <button class="close-btn" id="closeGarageBtn">Kapat</button>
       </div>
       <div class="color-lock-note">
-        Taksi plaka yönetmeliği gereği aracın <strong>sarı rengi değiştirilemez</strong>; ancak motor, hız ve dış parçaları geliştirebilirsin. Mevcut Bakiye: <strong id="garageMoneyVal">0</strong> TL
+        Taksi plaka yönetmeliği gereği aracın <strong>sarı rengi değiştirilemez</strong>; ancak motor, hız, dış parçalar ve özel paketler alabilirsin. Mevcut Bakiye: <strong id="garageMoneyVal">0</strong> TL
       </div>
 
       <div id="upgradesList"></div>
@@ -368,7 +368,7 @@
           <h3>Nehir Kenti Taksi Durağı</h3>
           <p>Durağı satın alarak şoförlükten patronluğa geç ve oyunu bitir!</p>
         </div>
-        <button class="station-btn" id="buyStationBtn">5000 TL - Satın Al</button>
+        <button class="station-btn" id="buyStationBtn">20000 TL - Satın Al</button>
       </div>
     </div>
   </div>
@@ -417,61 +417,73 @@
     window.addEventListener("resize", resize);
     resize();
 
-    // Daha buyuk sehir haritasi
-    const WORLD_W = 4400;
-    const WORLD_H = 3200;
+    // Dairesel dunya sabitleri (merkez: 0, 0)
+    const WORLD_RADIUS = 2200;
     const LANE_W = 44;
-    const STATION_COST = 5000;
+    const STATION_COST = 20000;
+    const VIOLATION_MONEY_PENALTY = 20;
+    const VIOLATION_REP_PENALTY = 2;
 
-    // 2 ve 4 seritli yatay ve dikey yollar
+    // 2 ve 4 seritli yol agi
     const roads = [
-      { x: 0, y: 520, w: WORLD_W, h: LANE_W * 4, lanes: 4, dir: "h" },
-      { x: 0, y: 1580, w: WORLD_W, h: LANE_W * 4, lanes: 4, dir: "h" },
-      { x: 0, y: 2140, w: WORLD_W, h: LANE_W * 2, lanes: 2, dir: "h" },
-      { x: 0, y: 2740, w: WORLD_W, h: LANE_W * 4, lanes: 4, dir: "h" },
+      { x: -WORLD_RADIUS, y: -1580, w: WORLD_RADIUS * 2, h: LANE_W * 4, lanes: 4, dir: "h" },
+      { x: -WORLD_RADIUS, y: -520, w: WORLD_RADIUS * 2, h: LANE_W * 4, lanes: 4, dir: "h" },
+      { x: -WORLD_RADIUS, y: 540, w: WORLD_RADIUS * 2, h: LANE_W * 2, lanes: 2, dir: "h" },
+      { x: -WORLD_RADIUS, y: 1140, w: WORLD_RADIUS * 2, h: LANE_W * 4, lanes: 4, dir: "h" },
 
-      { x: 640, y: 0, w: LANE_W * 2, h: WORLD_H, lanes: 2, dir: "v" },
-      { x: 2260, y: 0, w: LANE_W * 2, h: WORLD_H, lanes: 2, dir: "v" },
-      { x: 2940, y: 0, w: LANE_W * 4, h: WORLD_H, lanes: 4, dir: "v" },
-      { x: 3760, y: 0, w: LANE_W * 2, h: WORLD_H, lanes: 2, dir: "v" }
+      { x: -1560, y: -WORLD_RADIUS, w: LANE_W * 2, h: WORLD_RADIUS * 2, lanes: 2, dir: "v" },
+      { x: -780, y: -WORLD_RADIUS, w: LANE_W * 2, h: WORLD_RADIUS * 2, lanes: 2, dir: "v" },
+      { x: 740, y: -WORLD_RADIUS, w: LANE_W * 4, h: WORLD_RADIUS * 2, lanes: 4, dir: "v" },
+      { x: 1560, y: -WORLD_RADIUS, w: LANE_W * 2, h: WORLD_RADIUS * 2, lanes: 2, dir: "v" }
     ];
 
     // Sehri bolen yatay ve dikey nehirler
     const rivers = [
-      { x: 1420, y: 0, w: 250, h: WORLD_H },
-      { x: 0, y: 1120, w: WORLD_W, h: 175 }
+      { x: -120, y: -WORLD_RADIUS, w: 240, h: WORLD_RADIUS * 2 },
+      { x: -WORLD_RADIUS, y: -85, w: WORLD_RADIUS * 2, h: 170 }
     ];
 
-    // Ek nehir kopruleri
+    // Nehir kopruleri
     const bridges = [
-      { x: 1410, y: 510, w: 270, h: LANE_W * 4 + 20 },
-      { x: 1410, y: 1570, w: 270, h: LANE_W * 4 + 20 },
-      { x: 1410, y: 2130, w: 270, h: LANE_W * 2 + 20 },
-      { x: 1410, y: 2730, w: 270, h: LANE_W * 4 + 20 },
+      { x: -135, y: -1590, w: 270, h: LANE_W * 4 + 20 },
+      { x: -135, y: -530, w: 270, h: LANE_W * 4 + 20 },
+      { x: -135, y: 530, w: 270, h: LANE_W * 2 + 20 },
+      { x: -135, y: 1130, w: 270, h: LANE_W * 4 + 20 },
 
-      { x: 630, y: 1110, w: LANE_W * 2 + 20, h: 195 },
-      { x: 2250, y: 1110, w: LANE_W * 2 + 20, h: 195 },
-      { x: 2930, y: 1110, w: LANE_W * 4 + 20, h: 195 },
-      { x: 3750, y: 1110, w: LANE_W * 2 + 20, h: 195 }
+      { x: -1570, y: -95, w: LANE_W * 2 + 20, h: 190 },
+      { x: -790, y: -95, w: LANE_W * 2 + 20, h: 190 },
+      { x: 730, y: -95, w: LANE_W * 4 + 20, h: 190 },
+      { x: 1550, y: -95, w: LANE_W * 2 + 20, h: 190 }
     ];
 
-    // Kavsaklardaki yaya gecitleri (x, y, w, h)
+    // Yesil arazilerde bosluklarin cogunlukta oldugu az sayida ev (x, y, w, h)
+    const houses = [
+      { x: -1240, y: -1120, w: 74, h: 64 },
+      { x: -460, y: -1160, w: 80, h: 68 },
+      { x: 340, y: -1080, w: 72, h: 62 },
+      { x: 1120, y: -1140, w: 76, h: 64 },
+      { x: -1220, y: 240, w: 78, h: 66 },
+      { x: 320, y: 260, w: 74, h: 62 },
+      { x: -480, y: 820, w: 82, h: 66 },
+      { x: 1100, y: 840, w: 76, h: 64 }
+    ];
+
+    // Kavsaklardaki yaya gecitleri
     const crosswalks = [
-      { x: 635, y: 515, w: LANE_W * 2 + 10, h: 14 },
-      { x: 635, y: 515 + LANE_W * 4 - 4, w: LANE_W * 2 + 10, h: 14 },
-      { x: 2255, y: 1575, w: LANE_W * 2 + 10, h: 14 },
-      { x: 2935, y: 1575, w: LANE_W * 4 + 10, h: 14 },
-      { x: 2935, y: 2735, w: LANE_W * 4 + 10, h: 14 },
-      { x: 3755, y: 515, w: LANE_W * 2 + 10, h: 14 }
+      { x: -785, y: -525, w: LANE_W * 2 + 10, h: 14 },
+      { x: 735, y: -525, w: LANE_W * 4 + 10, h: 14 },
+      { x: 735, y: 1135, w: LANE_W * 4 + 10, h: 14 },
+      { x: -1565, y: 535, w: LANE_W * 2 + 10, h: 14 },
+      { x: 1555, y: -525, w: LANE_W * 2 + 10, h: 14 }
     ];
 
-    // Kavsak trafik isiklari (zamanlayici ile yesil / sari / kirmizi doner)
+    // Kavsak trafik isiklari + kirmizi isik ihlal bolgesi
     const trafficLights = [
-      { x: 618, y: 500, phaseOffset: 0 },
-      { x: 2238, y: 1560, phaseOffset: 2.5 },
-      { x: 2918, y: 1560, phaseOffset: 5.0 },
-      { x: 2918, y: 2720, phaseOffset: 1.5 },
-      { x: 3738, y: 500, phaseOffset: 4.0 }
+      { id: "tl1", x: -802, y: -540, zoneX: -780, zoneY: -520, zoneW: LANE_W * 2, zoneH: LANE_W * 4, phaseOffset: 0 },
+      { id: "tl2", x: 718, y: -540, zoneX: 740, zoneY: -520, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 2.5 },
+      { id: "tl3", x: 718, y: 1120, zoneX: 740, zoneY: 1140, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 5.0 },
+      { id: "tl4", x: -1582, y: 520, zoneX: -1560, zoneY: 540, zoneW: LANE_W * 2, zoneH: LANE_W * 2, phaseOffset: 1.5 },
+      { id: "tl5", x: 1538, y: -540, zoneX: 1560, zoneY: -520, zoneW: LANE_W * 2, zoneH: LANE_W * 4, phaseOffset: 4.0 }
     ];
 
     const state = {
@@ -482,16 +494,19 @@
       sleeping: false,
       paused: false,
       stationOwned: false,
-      hornTimer: 0
+      trafficMonster: false,
+      hornTimer: 0,
+      houseHitCooldown: 0,
+      lightPenaltyCooldown: 0
     };
 
     const taxi = {
-      x: 720,
-      y: 570,
+      x: -700,
+      y: -470,
       angle: 0,
       speed: 0,
-      baseMaxSpeed: 300,
-      baseAccel: 350,
+      baseMaxSpeed: 310,
+      baseAccel: 360,
       baseTurnSpeed: 2.65,
       color: "#facc15",
       w: 38,
@@ -510,28 +525,28 @@
         name: "Motor Hız Paketi",
         desc: "Maksimum hızı artırır.",
         maxLevel: 5,
-        costs: [250, 500, 900, 1400, 2000]
+        costs: [350, 750, 1400, 2400, 3800]
       },
       {
         key: "turbo",
         name: "Turbo İvmelenme",
         desc: "Kalkış ve hızlanma gücünü artırır.",
         maxLevel: 4,
-        costs: [220, 450, 800, 1300]
+        costs: [300, 650, 1200, 2100]
       },
       {
         key: "handling",
         name: "Spor Süspansiyon & Fren",
         desc: "Viraj dönüşünü ve frenlemeyi keskinleştirir.",
         maxLevel: 4,
-        costs: [200, 400, 750, 1200]
+        costs: [280, 600, 1100, 1900]
       },
       {
         key: "bodykit",
         name: "Dış Modifiye Paketi",
         desc: "Sarı rengi bozmadan tavan tabelası, şerit ve rüzgarlık ekler (bahşişi artırır).",
         maxLevel: 3,
-        costs: [300, 700, 1200]
+        costs: [450, 1000, 1800]
       }
     ];
 
@@ -552,63 +567,61 @@
     }
 
     const npcs = [
-      { x: 780, y: 495, vx: 38, vy: 0, alert: 0 },
-      { x: 1920, y: 495, vx: -42, vy: 0, alert: 0 },
-      { x: 615, y: 820, vx: 0, vy: 36, alert: 0 },
-      { x: 2370, y: 1640, vx: 0, vy: -40, alert: 0 },
-      { x: 3050, y: 1555, vx: 44, vy: 0, alert: 0 },
-      { x: 3840, y: 2115, vx: -36, vy: 0, alert: 0 }
+      { x: -700, y: -545, vx: 38, vy: 0, alert: 0 },
+      { x: 520, y: -545, vx: -42, vy: 0, alert: 0 },
+      { x: -805, y: 260, vx: 0, vy: 36, alert: 0 },
+      { x: 820, y: 515, vx: 44, vy: 0, alert: 0 },
+      { x: 1120, y: 1115, vx: -36, vy: 0, alert: 0 }
     ];
 
     const trafficCars = [
-      { x: 1050, y: 545, vx: 115, vy: 0, w: 36, h: 18, color: "#60a5fa", stopped: 0 },
-      { x: 2020, y: 635, vx: -125, vy: 0, w: 36, h: 18, color: "#f87171", stopped: 0 },
-      { x: 662, y: 760, vx: 0, vy: 95, w: 18, h: 36, color: "#34d399", stopped: 0 },
-      { x: 2970, y: 860, vx: 0, vy: 110, w: 18, h: 36, color: "#c084fc", stopped: 0 },
-      { x: 3420, y: 2765, vx: 120, vy: 0, w: 36, h: 18, color: "#38bdf8", stopped: 0 }
+      { x: -450, y: -495, vx: 115, vy: 0, w: 36, h: 18, color: "#60a5fa", stopped: 0 },
+      { x: 460, y: -405, vx: -125, vy: 0, w: 36, h: 18, color: "#f87171", stopped: 0 },
+      { x: -758, y: 240, vx: 0, vy: 95, w: 18, h: 36, color: "#34d399", stopped: 0 },
+      { x: 765, y: -260, vx: 0, vy: 110, w: 18, h: 36, color: "#c084fc", stopped: 0 },
+      { x: 960, y: 1165, vx: 120, vy: 0, w: 36, h: 18, color: "#38bdf8", stopped: 0 }
     ];
 
-    // Yol kenari bekleme noktali (sidewalkX/Y) 1-4 kisilik yolcu havuzu
     const passengerGroups = [
       {
         count: 1,
-        intro: "Merhaba kaptan, ben mimar Selin. Kuzey 4 şeritli bulvarın doğusuna geçelim.",
+        intro: "Merhaba kaptan, ben mimar Selin. Kuzey bulvarın doğusuna geçelim.",
         farewell: "Tam vaktinde yetiştirdin, teşekkürler kaptan!",
-        pickup: { x: 920, y: 530, sideX: 920, sideY: 505 },
-        dropoff: { x: 2980, y: 560 },
-        baseFare: 170
+        pickup: { x: -520, y: -495, sideX: -520, sideY: -535 },
+        dropoff: { x: 1580, y: -475 },
+        baseFare: 420
       },
       {
         count: 3,
-        intro: "Biz üniversite öğrencileriyiz, üniversiteden güneydeki yurda gideceğiz.",
+        intro: "Biz üniversite öğrencileriyiz, güneydeki kampüsten yurda gideceğiz.",
         farewell: "Eline sağlık abi, iyi çalışmalar!",
-        pickup: { x: 700, y: 1610, sideX: 625, sideY: 1610 },
-        dropoff: { x: 2300, y: 2760 },
-        baseFare: 260
+        pickup: { x: -735, y: 1165, sideX: -805, sideY: 1165 },
+        dropoff: { x: 820, y: 560 },
+        baseFare: 560
       },
       {
         count: 1,
-        intro: "İyi günler, ben doktor Kerem. Doğu köprüsünden geçip merkeze yetişmem lazım.",
+        intro: "İyi günler, ben doktor Kerem. Köprüden geçip kuzeydeki kliniğe yetişmem lazım.",
         farewell: "Çok sağ ol, rahat bir yolculuktu.",
-        pickup: { x: 2980, y: 1200, sideX: 2925, sideY: 1200 },
-        dropoff: { x: 680, y: 560 },
-        baseFare: 240
+        pickup: { x: 820, y: 240, sideX: 820, sideY: 165 },
+        dropoff: { x: -735, y: -475 },
+        baseFare: 490
       },
       {
         count: 4,
-        intro: "Biz iş arkadaşlarıyız, doğu caddesinden çıkıp güney bulvarındaki toplantıya gidiyoruz.",
+        intro: "Biz iş arkadaşlarıyız, doğu hattından çıkıp batı bulvarındaki toplantıya gidiyoruz.",
         farewell: "Hepimizi tek seferde yetiştirdin, sağ olasın!",
-        pickup: { x: 3790, y: 1620, sideX: 3865, sideY: 1620 },
-        dropoff: { x: 680, y: 2770 },
-        baseFare: 380
+        pickup: { x: 1580, y: 560, sideX: 1655, sideY: 560 },
+        dropoff: { x: -735, y: 1185 },
+        baseFare: 720
       },
       {
         count: 2,
-        intro: "Biz iki kardeşiz, yeni güney köprüsünden geçip doğu mahallesine ineceğiz.",
+        intro: "Biz iki kardeşiz, nehir köprüsünden geçip güney bulvarına ineceğiz.",
         farewell: "Teşekkür ederiz, kazasız belasız!",
-        pickup: { x: 1080, y: 2170, sideX: 1080, sideY: 2125 },
-        dropoff: { x: 3780, y: 2170 },
-        baseFare: 250
+        pickup: { x: -1515, y: -475, sideX: -1585, sideY: -475 },
+        dropoff: { x: 1580, y: 1185 },
+        baseFare: 540
       }
     ];
 
@@ -669,6 +682,36 @@
         upgradesListEl.appendChild(row);
       }
 
+      // Trafik Canavarı paketi satiri
+      const monsterCost = 2500;
+      const monsterRow = document.createElement("div");
+      monsterRow.className = "upgrade-item";
+      monsterRow.innerHTML = `
+        <div class="upgrade-info">
+          <h3>Trafik Canavarı Paketi</h3>
+          <p>Kırmızı ışıktan geçerken para ve ün cezası almazsın.</p>
+        </div>
+      `;
+      const monsterBtn = document.createElement("button");
+      monsterBtn.className = "buy-btn";
+      if (state.trafficMonster) {
+        monsterBtn.textContent = "AKTİF";
+        monsterBtn.disabled = true;
+      } else {
+        monsterBtn.textContent = `${monsterCost} TL`;
+        monsterBtn.disabled = state.money < monsterCost;
+        monsterBtn.onclick = () => {
+          if (state.money >= monsterCost && !state.trafficMonster) {
+            state.money -= monsterCost;
+            state.trafficMonster = true;
+            setBanner("Trafik Canavarı Aktif", "Artık kırmızı ışıklarda ceza yemiyorsun!");
+            renderGarage();
+          }
+        };
+      }
+      monsterRow.appendChild(monsterBtn);
+      upgradesListEl.appendChild(monsterRow);
+
       if (state.stationOwned) {
         buyStationBtn.textContent = "SATIN ALINDI";
         buyStationBtn.disabled = true;
@@ -694,7 +737,7 @@
         state.money -= STATION_COST;
         state.stationOwned = true;
         garageModalEl.classList.remove("active");
-        victoryStatsEl.textContent = `Sıfır para ve sıfır ün ile başladığın Nehir Kenti sokaklarında ${state.reputation} Ün puanına ulaşarak Nehir Kenti Taksi Durağı'nı satın aldın ve oyunu başarıyla tamamladın!`;
+        victoryStatsEl.textContent = `Sıfır para ve sıfır ün ile başladığın dairesel Nehir Kenti'nde ${state.reputation} Ün puanına ulaşarak 20.000 TL'lik Nehir Kenti Taksi Durağı'nı satın aldın ve oyunu başarıyla tamamladın!`;
         victoryModalEl.classList.add("active");
       }
     });
@@ -710,9 +753,10 @@
       state.reputation = 0;
       state.minutes = 6 * 60;
       state.stationOwned = false;
+      state.trafficMonster = false;
       state.paused = false;
-      taxi.x = 720;
-      taxi.y = 570;
+      taxi.x = -700;
+      taxi.y = -470;
       taxi.angle = 0;
       taxi.speed = 0;
       taxi.upgrades = { engine: 0, turbo: 0, handling: 0, bodykit: 0 };
@@ -806,6 +850,13 @@
       return rivers.some((r) => cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h);
     }
 
+    function clampToCircle(x, y, maxR) {
+      const dist = Math.hypot(x, y);
+      if (dist <= maxR) return { x, y, hitEdge: false };
+      const ratio = maxR / dist;
+      return { x: x * ratio, y: y * ratio, hitEdge: true };
+    }
+
     function getLightState(offset) {
       const t = (state.lightCycle + offset) % 9;
       if (t < 4) return "green";
@@ -816,6 +867,9 @@
     function updateClock(dt) {
       if (state.sleeping || state.paused) return;
       state.lightCycle += dt;
+      if (state.houseHitCooldown > 0) state.houseHitCooldown -= dt;
+      if (state.lightPenaltyCooldown > 0) state.lightPenaltyCooldown -= dt;
+
       state.minutes += dt * 12;
       if (state.minutes >= 24 * 60) {
         state.minutes -= 24 * 60;
@@ -868,18 +922,58 @@
 
       const nextX = taxi.x + Math.cos(taxi.angle) * taxi.speed * dt;
       const nextY = taxi.y + Math.sin(taxi.angle) * taxi.speed * dt;
+      const circlePos = clampToCircle(nextX, nextY, WORLD_RADIUS - 28);
 
-      const clampedX = Math.max(24, Math.min(WORLD_W - 24, nextX));
-      const clampedY = Math.max(24, Math.min(WORLD_H - 24, nextY));
+      // Evlere carpma kontrolu
+      let hitHouse = false;
+      for (const h of houses) {
+        if (rectOverlap(circlePos.x - 15, circlePos.y - 15, 30, 30, h.x, h.y, h.w, h.h)) {
+          hitHouse = true;
+          break;
+        }
+      }
 
-      if (isInRiver(clampedX, clampedY) && !isOnBridge(clampedX, clampedY)) {
+      if (hitHouse) {
+        taxi.speed = -taxi.speed * 0.45;
+        taxi.x -= Math.cos(taxi.angle) * 12;
+        taxi.y -= Math.sin(taxi.angle) * 12;
+        if (state.houseHitCooldown <= 0) {
+          state.houseHitCooldown = 1.2;
+          state.money = Math.max(0, state.money - VIOLATION_MONEY_PENALTY);
+          state.reputation = Math.max(0, state.reputation - VIOLATION_REP_PENALTY);
+          setBanner(
+            "Eve Çarptın!",
+            `Yeşil alandaki eve çarptın: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`
+          );
+        }
+      } else if (isInRiver(circlePos.x, circlePos.y) && !isOnBridge(circlePos.x, circlePos.y)) {
         taxi.speed = -taxi.speed * 0.4;
         state.money = Math.max(0, state.money - 25);
         state.reputation = Math.max(0, state.reputation - 2);
         setBanner("Kaza Cezası", "Köprü dışına çıktın: -25 TL, -2 Ün.");
       } else {
-        taxi.x = clampedX;
-        taxi.y = clampedY;
+        taxi.x = circlePos.x;
+        taxi.y = circlePos.y;
+      }
+
+      // Kirmizi isik ihlal kontrolu (Trafik Canavari paketi varsa ceza yok)
+      if (!state.trafficMonster && Math.abs(taxi.speed) > 25 && state.lightPenaltyCooldown <= 0) {
+        for (const tl of trafficLights) {
+          const lightState = getLightState(tl.phaseOffset);
+          if (
+            lightState === "red" &&
+            rectOverlap(taxi.x - 12, taxi.y - 12, 24, 24, tl.zoneX, tl.zoneY, tl.zoneW, tl.zoneH)
+          ) {
+            state.lightPenaltyCooldown = 2.0;
+            state.money = Math.max(0, state.money - VIOLATION_MONEY_PENALTY);
+            state.reputation = Math.max(0, state.reputation - VIOLATION_REP_PENALTY);
+            setBanner(
+              "Kırmızı Işık İhlali!",
+              `Kırmızı ışıkta geçtin: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`
+            );
+            break;
+          }
+        }
       }
 
       for (const car of trafficCars) {
@@ -896,7 +990,7 @@
       if (phase === "to_pickup") {
         const distToRoad = Math.hypot(taxi.x - activeGroup.pickup.x, taxi.y - activeGroup.pickup.y);
         const distToSide = Math.hypot(taxi.x - activeGroup.pickup.sideX, taxi.y - activeGroup.pickup.sideY);
-        if (distToRoad < 52 || distToSide < 56) {
+        if (distToRoad < 54 || distToSide < 58) {
           phase = "to_dropoff";
           passCountEl.textContent = String(activeGroup.count);
           const tag = activeGroup.count === 1
@@ -905,17 +999,17 @@
           setBanner(tag, `"${activeGroup.intro}"`);
         }
       } else if (phase === "to_dropoff") {
-        if (Math.hypot(taxi.x - activeGroup.dropoff.x, taxi.y - activeGroup.dropoff.y) < 52) {
+        if (Math.hypot(taxi.x - activeGroup.dropoff.x, taxi.y - activeGroup.dropoff.y) < 54) {
           const repBonus = 1 + Math.floor(state.reputation / 8);
-          const modBonus = taxi.upgrades.bodykit * 35;
-          const earned = activeGroup.baseFare + repBonus * 30 + modBonus;
+          const modBonus = taxi.upgrades.bodykit * 45;
+          const earned = activeGroup.baseFare + repBonus * 35 + modBonus;
           const repGain = activeGroup.count * 2;
           state.money += earned;
           state.reputation += repGain;
           passCountEl.textContent = "0";
 
           const readyHint = state.money >= STATION_COST && !state.stationOwned
-            ? " (Garajdan Taksi Durağını satın alabilirsin!)"
+            ? " (Mağazadan Taksi Durağını satın alabilirsin!)"
             : "";
 
           setBanner(
@@ -935,16 +1029,16 @@
       if (state.hornTimer > 0) state.hornTimer -= dt;
 
       for (const npc of npcs) {
-        if (npc.alert > 0) {
-          npc.alert -= dt;
-          npc.x += npc.vx * 0.25 * dt;
-          npc.y += npc.vy * 0.25 * dt;
+        const speedMul = npc.alert > 0 ? 0.25 : 1;
+        if (npc.alert > 0) npc.alert -= dt;
+        const pos = clampToCircle(npc.x + npc.vx * speedMul * dt, npc.y + npc.vy * speedMul * dt, WORLD_RADIUS - 120);
+        if (pos.hitEdge) {
+          npc.vx *= -1;
+          npc.vy *= -1;
         } else {
-          npc.x += npc.vx * dt;
-          npc.y += npc.vy * dt;
+          npc.x = pos.x;
+          npc.y = pos.y;
         }
-        if (npc.x < 120 || npc.x > WORLD_W - 120) npc.vx *= -1;
-        if (npc.y < 120 || npc.y > WORLD_H - 120) npc.vy *= -1;
       }
 
       for (const car of trafficCars) {
@@ -952,14 +1046,17 @@
           car.stopped -= dt;
           continue;
         }
-        car.x += car.vx * dt;
-        car.y += car.vy * dt;
-        if (car.x < 100 || car.x > WORLD_W - 100) car.vx *= -1;
-        if (car.y < 100 || car.y > WORLD_H - 100) car.vy *= -1;
+        const pos = clampToCircle(car.x + car.vx * dt, car.y + car.vy * dt, WORLD_RADIUS - 120);
+        if (pos.hitEdge) {
+          car.vx *= -1;
+          car.vy *= -1;
+        } else {
+          car.x = pos.x;
+          car.y = pos.y;
+        }
       }
     }
 
-    // Yol kenarinda bekleyen 1-4 yolcuyu cizer
     function drawRoadsidePassengers(sideX, sideY, count) {
       const bob = state.hornTimer > 0 ? Math.sin(performance.now() * 0.04) * 3 : Math.sin(performance.now() * 0.005) * 1.5;
 
@@ -969,7 +1066,6 @@
         const px = sideX + (col === 0 ? -8 : 8);
         const py = sideY + row * 13 + bob;
 
-        // Yolcu silueti ve basligi
         ctx.beginPath();
         ctx.arc(px, py, 6.5, 0, Math.PI * 2);
         ctx.fillStyle = "#22c55e";
@@ -978,7 +1074,6 @@
         ctx.strokeStyle = "#052e16";
         ctx.stroke();
 
-        // Kucuk el sallama noktasi
         ctx.beginPath();
         ctx.arc(px + 5, py - 5, 2.5, 0, Math.PI * 2);
         ctx.fillStyle = "#fef08a";
@@ -986,8 +1081,25 @@
       }
     }
 
+    function drawHouses() {
+      for (const h of houses) {
+        ctx.fillStyle = "#9a3412";
+        ctx.fillRect(h.x, h.y, h.w, h.h);
+        ctx.strokeStyle = "#fed7aa";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(h.x, h.y, h.w, h.h);
+
+        // Cati cizgisi
+        ctx.beginPath();
+        ctx.moveTo(h.x + 6, h.y + h.h / 2);
+        ctx.lineTo(h.x + h.w - 6, h.y + h.h / 2);
+        ctx.strokeStyle = "#431407";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
     function drawCrosswalksAndLights() {
-      // Yaya gecitleri (beyaz seritler)
       for (const cw of crosswalks) {
         ctx.fillStyle = "rgba(248, 250, 252, 0.78)";
         if (cw.w >= cw.h) {
@@ -1001,7 +1113,6 @@
         }
       }
 
-      // Trafik isiklari
       for (const tl of trafficLights) {
         const status = getLightState(tl.phaseOffset);
         ctx.fillStyle = "#0f172a";
@@ -1050,43 +1161,57 @@
         ctx.fillRect(-3, -4, 6, 8);
       }
 
+      // Trafik Canavari paketi varsa kirmizi/altin rozet
+      if (state.trafficMonster) {
+        ctx.fillStyle = "#ef4444";
+        ctx.fillRect(taxi.w / 2 - 5, -taxi.h / 2 + 2, 4, taxi.h - 4);
+      }
+
       ctx.restore();
     }
 
     function drawRadar(target) {
       const rw = radarCanvas.width;
       const rh = radarCanvas.height;
-      const sx = rw / WORLD_W;
-      const sy = rh / WORLD_H;
+      const cx = rw / 2;
+      const cy = rh / 2;
+      const scale = (rw / 2 - 4) / WORLD_RADIUS;
 
       rctx.clearRect(0, 0, rw, rh);
+      rctx.save();
+      rctx.beginPath();
+      rctx.arc(cx, cy, rw / 2 - 2, 0, Math.PI * 2);
+      rctx.clip();
+
       rctx.fillStyle = "#17201a";
       rctx.fillRect(0, 0, rw, rh);
 
       rctx.fillStyle = "#1d6fa5";
       for (const r of rivers) {
-        rctx.fillRect(r.x * sx, r.y * sy, Math.max(2, r.w * sx), Math.max(2, r.h * sy));
+        rctx.fillRect(cx + r.x * scale, cy + r.y * scale, Math.max(2, r.w * scale), Math.max(2, r.h * scale));
       }
 
       rctx.fillStyle = "#64748b";
       for (const road of roads) {
-        rctx.fillRect(road.x * sx, road.y * sy, Math.max(1.5, road.w * sx), Math.max(1.5, road.h * sy));
+        rctx.fillRect(cx + road.x * scale, cy + road.y * scale, Math.max(1.5, road.w * scale), Math.max(1.5, road.h * scale));
       }
 
-      rctx.fillStyle = "#cbd5e1";
-      for (const b of bridges) {
-        rctx.fillRect(b.x * sx, b.y * sy, Math.max(2, b.w * sx), Math.max(2, b.h * sy));
+      rctx.fillStyle = "#9a3412";
+      for (const h of houses) {
+        rctx.fillRect(cx + h.x * scale, cy + h.y * scale, 2.5, 2.5);
       }
 
       rctx.beginPath();
-      rctx.arc(target.x * sx, target.y * sy, 4, 0, Math.PI * 2);
+      rctx.arc(cx + target.x * scale, cy + target.y * scale, 3.8, 0, Math.PI * 2);
       rctx.fillStyle = phase === "to_pickup" ? "#22c55e" : "#f97316";
       rctx.fill();
 
       rctx.beginPath();
-      rctx.arc(taxi.x * sx, taxi.y * sy, 3.5, 0, Math.PI * 2);
+      rctx.arc(cx + taxi.x * scale, cy + taxi.y * scale, 3.2, 0, Math.PI * 2);
       rctx.fillStyle = "#facc15";
       rctx.fill();
+
+      rctx.restore();
     }
 
     function draw() {
@@ -1098,8 +1223,18 @@
       ctx.save();
       ctx.translate(-camX, -camY);
 
+      // Daire disi karanlik zemin
+      ctx.fillStyle = "#0b0f17";
+      ctx.fillRect(camX - 50, camY - 50, canvas.width + 100, canvas.height + 100);
+
+      // Dairesel yesil sehir alani
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+      ctx.clip();
+
       ctx.fillStyle = "#243028";
-      ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+      ctx.fillRect(-WORLD_RADIUS, -WORLD_RADIUS, WORLD_RADIUS * 2, WORLD_RADIUS * 2);
 
       ctx.fillStyle = "#1d6fa5";
       for (const r of rivers) {
@@ -1141,12 +1276,14 @@
         ctx.fillRect(b.x, b.y, b.w, b.h);
       }
 
+      drawHouses();
+
       // Taksi Duragi binasi
       ctx.fillStyle = state.stationOwned ? "#facc15" : "#475569";
-      ctx.fillRect(640, 445, 130, 65);
+      ctx.fillRect(-770, -605, 130, 65);
       ctx.fillStyle = "#0f172a";
       ctx.font = "bold 12px system-ui";
-      ctx.fillText(state.stationOwned ? "SENİN DURAĞIN" : "TAKSİ DURAĞI", 652, 482);
+      ctx.fillText(state.stationOwned ? "SENİN DURAĞIN" : "TAKSİ DURAĞI", -758, -568);
 
       // Hedef noktasi ve yol kenarindaki yolcular
       const target = phase === "to_pickup" ? activeGroup.pickup : activeGroup.dropoff;
@@ -1204,7 +1341,17 @@
 
       ctx.restore();
 
-      drawRadar(target);
+      // Daire sinir cizgisi
+      ctx.beginPath();
+      ctx.arc(0, 0, WORLD_RADIUS, 0, Math.PI * 2);
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 5;
+      ctx.stroke();
+
+      ctx.restore();
+
+      const currentTarget = phase === "to_pickup" ? activeGroup.pickup : activeGroup.dropoff;
+      drawRadar(currentTarget);
       moneyEl.textContent = state.money;
       repEl.textContent = state.reputation;
     }
