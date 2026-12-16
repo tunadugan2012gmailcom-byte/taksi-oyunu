@@ -556,7 +556,6 @@
       return new THREE.CanvasTexture(c);
     }
 
-    // 8x8 Izgara Yollar
     const hRoadCoords = [-4800, -3400, -2000, -600, 800, 2200, 3600, 5000];
     const vRoadCoords = [-4800, -3400, -2000, -600, 800, 2200, 3600, 5000];
 
@@ -653,7 +652,6 @@
       }
     }
 
-    // Yol, kaldirim, nehir ve kopruden tamamen uzaklik kontrolu (yola tek piksel bile tasamaz)
     function isClearOfAllRoadsAndSidewalks(rx, ry, rw, rh, extraPad = 48) {
       for (const rd of roads) {
         if (
@@ -710,22 +708,22 @@
       return true;
     }
 
-    // Taksi Duragi ve 12 Ozel Mekan - her biri yollardan ve kaldirimlardan tamamen icerideki bloklara yerlestirildi
-    const STATION_POS = { x: -450, y: -760, w: 120, h: 64 };
+    // Taksi Duragi - yollardan ve kaldirimlardan tamamen icerideki blokta guvenli konum
+    const STATION_POS = { x: -435, y: -930, w: 120, h: 64 };
 
     const rawLandmarks = [
       { name: "GÜNEY SİNEMA", x: 2380, y: -760, w: 136, h: 88, height: 84, bg: "#7c2d12", fg: "#fef08a" },
       { name: "KUZEY SİNEMA", x: 2380, y: -3560, w: 136, h: 88, height: 86, bg: "#9a3412", fg: "#fde047" },
       { name: "ÜNİVERSİTE", x: 1120, y: 610, w: 144, h: 92, height: 96, bg: "#1e3a8a", fg: "#f8fafc" },
       { name: "TEKNİK ÜNİ.", x: -3120, y: -760, w: 148, h: 92, height: 98, bg: "#1d4ed8", fg: "#fef08a" },
-      { name: "KLİNİK", x: -450, y: -930, w: 124, h: 84, height: 78, bg: "#065f46", fg: "#ecfdf5" },
+      { name: "KLİNİK", x: -435, y: -1120, w: 124, h: 84, height: 78, bg: "#065f46", fg: "#ecfdf5" },
       { name: "ŞEHİR HASTANESİ", x: -3120, y: 1990, w: 152, h: 92, height: 92, bg: "#047857", fg: "#ffffff" },
-      { name: "MÜZE", x: -450, y: 1990, w: 132, h: 86, height: 86, bg: "#4c1d95", fg: "#fde047" },
+      { name: "MÜZE", x: -435, y: 1990, w: 132, h: 86, height: 86, bg: "#4c1d95", fg: "#fde047" },
       { name: "STADYUM", x: 2380, y: 1990, w: 148, h: 92, height: 76, bg: "#0f766e", fg: "#facc15" },
       { name: "AVM", x: 3880, y: -760, w: 144, h: 90, height: 82, bg: "#be185d", fg: "#fef08a" },
       { name: "KÜTÜPHANE", x: -3120, y: -3560, w: 142, h: 88, height: 80, bg: "#3730a3", fg: "#f8fafc" },
       { name: "KONSER SALONU", x: 3880, y: 1990, w: 150, h: 90, height: 88, bg: "#6d28d9", fg: "#fde047" },
-      { name: "TİYATRO", x: -450, y: -3560, w: 136, h: 86, height: 78, bg: "#991b1b", fg: "#fef08a" }
+      { name: "TİYATRO", x: -435, y: -3560, w: 136, h: 86, height: 78, bg: "#991b1b", fg: "#fef08a" }
     ];
 
     const landmarks = rawLandmarks.filter((lm) => isClearOfAllRoadsAndSidewalks(lm.x, lm.y, lm.w, lm.h, 48));
@@ -842,7 +840,8 @@
       chaseCam: false,
       hornTimer: 0,
       houseHitCooldown: 0,
-      lightPenaltyCooldown: 0
+      lightPenaltyCooldown: 0,
+      pedHitCooldown: 0
     };
 
     const taxi = {
@@ -875,14 +874,15 @@
     function getTurnSpeed() { return taxi.baseTurnSpeed + taxi.upgrades.handling * 0.28; }
     function getBrakePower() { return 540 + taxi.upgrades.handling * 85; }
 
+    // Hareketli yayalar - her biri kaldirim uzerinde yurur ve taksiyle carpistiginda ceza verir
     const npcs = [
-      { x: -380, y: -613, vx: 44, vy: 0, alert: 0 },
-      { x: 1180, y: -613, vx: -46, vy: 0, alert: 0 },
-      { x: -613, y: 340, vx: 0, vy: 42, alert: 0 },
-      { x: 1120, y: 787, vx: 48, vy: 0, alert: 0 },
-      { x: 1700, y: 2187, vx: -42, vy: 0, alert: 0 },
-      { x: -2600, y: -613, vx: 45, vy: 0, alert: 0 },
-      { x: 2800, y: -3413, vx: -44, vy: 0, alert: 0 }
+      { x: -380, y: -613, vx: 44, vy: 0, alert: 0, hitCooldown: 0 },
+      { x: 1180, y: -613, vx: -46, vy: 0, alert: 0, hitCooldown: 0 },
+      { x: -613, y: 340, vx: 0, vy: 42, alert: 0, hitCooldown: 0 },
+      { x: 1120, y: 787, vx: 48, vy: 0, alert: 0, hitCooldown: 0 },
+      { x: 1700, y: 2187, vx: -42, vy: 0, alert: 0, hitCooldown: 0 },
+      { x: -2600, y: -613, vx: 45, vy: 0, alert: 0, hitCooldown: 0 },
+      { x: 2800, y: -3413, vx: -44, vy: 0, alert: 0, hitCooldown: 0 }
     ];
 
     const trafficCars = [
@@ -896,101 +896,102 @@
       { x: 3645, y: 500, vx: 0, vy: -140, w: 40, h: 21, color: 0xf472b6, stopped: 0 }
     ];
 
+    // Musteriler kaldirimda bekler (sideX, sideY), taksi ise yol kenarindaki durak noktasina (x, y) yaklasir
     const passengerGroups = [
       {
         count: 1,
         intro: "Merhaba kaptan, ben mimar Selin. Bizi GÜNEY SİNEMA binasına bırakır mısın?",
         farewell: "Tam vaktinde sinemaya yetiştirdin, teşekkürler kaptan!",
-        pickup: { x: -320, y: -550, sideX: -320, sideY: -613 },
-        dropoff: { x: 2440, y: -540, place: "GÜNEY SİNEMA" },
+        pickup: { x: -320, y: -568, sideX: -320, sideY: -613 },
+        dropoff: { x: 2440, y: -568, place: "GÜNEY SİNEMA" },
         baseFare: 520
       },
       {
         count: 3,
         intro: "Biz üniversite öğrencileriyiz, bizi ÜNİVERSİTE binasının önündeki yola götürür müsün?",
         farewell: "Eline sağlık abi, derslere yetiştik!",
-        pickup: { x: -560, y: 1750, sideX: -613, sideY: 1750 },
-        dropoff: { x: 1180, y: 840, place: "ÜNİVERSİTE" },
+        pickup: { x: -568, y: 1750, sideX: -613, sideY: 1750 },
+        dropoff: { x: 1180, y: 828, place: "ÜNİVERSİTE" },
         baseFare: 680
       },
       {
         count: 1,
         intro: "İyi günler, ben doktor Kerem. KLİNİK tabelalı binaya yetişmem lazım.",
         farewell: "Çok sağ ol, rahat bir yolculuktu.",
-        pickup: { x: 1080, y: 360, sideX: 1080, sideY: 187 },
-        dropoff: { x: -400, y: -540, place: "KLİNİK" },
+        pickup: { x: 1080, y: 232, sideX: 1080, sideY: 187 },
+        dropoff: { x: -400, y: -568, place: "KLİNİK" },
         baseFare: 600
       },
       {
         count: 4,
         intro: "Biz mühendislik öğrencileri, TEKNİK ÜNİ. kampüsüne giden yola bırakır mısın?",
         farewell: "Laboratuvara tam zamanında ulaştık, sağ olasın!",
-        pickup: { x: 2240, y: 1450, sideX: 2321, sideY: 1450 },
-        dropoff: { x: -3040, y: -540, place: "TEKNİK ÜNİ." },
+        pickup: { x: 2276, y: 1450, sideX: 2321, sideY: 1450 },
+        dropoff: { x: -3040, y: -568, place: "TEKNİK ÜNİ." },
         baseFare: 920
       },
       {
         count: 2,
         intro: "Biz iki sinemaseveriz, KUZEY SİNEMA binasının yanındaki caddede ineceğiz.",
         farewell: "Harika bir sürüş oldu, iyi seyirler!",
-        pickup: { x: -1940, y: -540, sideX: -2013, sideY: -540 },
-        dropoff: { x: 2440, y: -3340, place: "KUZEY SİNEMA" },
+        pickup: { x: -1968, y: -568, sideX: -2013, sideY: -568 },
+        dropoff: { x: 2440, y: -3368, place: "KUZEY SİNEMA" },
         baseFare: 760
       },
       {
         count: 2,
         intro: "Acil nöbet değişimimiz var, bizi ŞEHİR HASTANESİ yakınına bırakır mısın?",
         farewell: "Teşekkürler kaptan, görevimize geçtik!",
-        pickup: { x: 2450, y: -3340, sideX: 2450, sideY: -3413 },
-        dropoff: { x: -3040, y: 2250, place: "ŞEHİR HASTANESİ" },
+        pickup: { x: 2450, y: -3368, sideX: 2450, sideY: -3413 },
+        dropoff: { x: -3040, y: 2228, place: "ŞEHİR HASTANESİ" },
         baseFare: 890
       },
       {
         count: 3,
         intro: "Biz sanat tarihçileriyiz, MÜZE binasının önündeki yola bırakır mısın?",
         farewell: "Sergiye rahatça yetiştik, teşekkür ederiz!",
-        pickup: { x: 3640, y: -540, sideX: 3640, sideY: -613 },
-        dropoff: { x: -390, y: 2250, place: "MÜZE" },
+        pickup: { x: 3640, y: -568, sideX: 3640, sideY: -613 },
+        dropoff: { x: -390, y: 2228, place: "MÜZE" },
         baseFare: 840
       },
       {
         count: 4,
         intro: "Biz dört taraftarız, maç için STADYUM binasının yanındaki yola ineceğiz!",
         farewell: "Tribünlere tam vaktinde geldik, sağ olasın kaptan!",
-        pickup: { x: -3340, y: -540, sideX: -3413, sideY: -540 },
-        dropoff: { x: 2450, y: 2250, place: "STADYUM" },
+        pickup: { x: -3368, y: -568, sideX: -3413, sideY: -568 },
+        dropoff: { x: 2450, y: 2228, place: "STADYUM" },
         baseFare: 960
       },
       {
         count: 2,
         intro: "Alışverişe çıkıyoruz, bizi AVM tabelalı binanın önündeki yola bırakır mısın?",
         farewell: "Çok pratik oldu, teşekkürler!",
-        pickup: { x: -390, y: 2250, sideX: -473, sideY: 2250 },
-        dropoff: { x: 3940, y: -540, place: "AVM" },
+        pickup: { x: -390, y: 2228, sideX: -435, sideY: 2174 },
+        dropoff: { x: 3940, y: -568, place: "AVM" },
         baseFare: 860
       },
       {
         count: 1,
         intro: "Araştırma yapacağım, beni KÜTÜPHANE binasının yakınındaki caddede bırakır mısın?",
         farewell: "Sessiz ve sakin bir yolculuktu, sağ olasın.",
-        pickup: { x: 2380, y: 2250, sideX: 2380, sideY: 2187 },
-        dropoff: { x: -3040, y: -3340, place: "KÜTÜPHANE" },
+        pickup: { x: 2380, y: 2228, sideX: 2380, sideY: 2174 },
+        dropoff: { x: -3040, y: -3368, place: "KÜTÜPHANE" },
         baseFare: 940
       },
       {
         count: 3,
         intro: "Akşam konserine gidiyoruz, KONSER SALONU önündeki yola götürür müsün?",
         farewell: "Müzik gibi yolculuktu, teşekkürler abi!",
-        pickup: { x: -3040, y: -3340, sideX: -3040, sideY: -3413 },
-        dropoff: { x: 3940, y: 2250, place: "KONSER SALONU" },
+        pickup: { x: -3040, y: -3368, sideX: -3040, sideY: -3413 },
+        dropoff: { x: 3940, y: 2228, place: "KONSER SALONU" },
         baseFare: 980
       },
       {
         count: 2,
         intro: "Oyun başlamak üzere, bizi TİYATRO binasının yanındaki caddede bırakır mısın?",
         farewell: "Tam perdeden önce yetiştirdin, çok sağ ol!",
-        pickup: { x: 3800, y: 2250, sideX: 3727, sideY: 2250 },
-        dropoff: { x: -390, y: -3340, place: "TİYATRO" },
+        pickup: { x: 3800, y: 2228, sideX: 3727, sideY: 2228 },
+        dropoff: { x: -390, y: -3368, place: "TİYATRO" },
         baseFare: 880
       }
     ];
@@ -1605,6 +1606,7 @@
       state.lightCycle += dt;
       if (state.houseHitCooldown > 0) state.houseHitCooldown -= dt;
       if (state.lightPenaltyCooldown > 0) state.lightPenaltyCooldown -= dt;
+      if (state.pedHitCooldown > 0) state.pedHitCooldown -= dt;
 
       state.minutes += dt * 12;
       if (state.minutes >= 24 * 60) state.minutes -= 24 * 60;
@@ -1667,6 +1669,18 @@
         }
       }
 
+      // Hareketli yayalarla kati carpisma ve ceza kontrolu
+      let hitPedestrian = false;
+      for (const npc of npcs) {
+        if (rectOverlap(circlePos.x - 17, circlePos.y - 17, 34, 34, npc.x - 7, npc.y - 7, 14, 14)) {
+          hitPedestrian = true;
+          npc.x += Math.cos(taxi.angle) * 26;
+          npc.y += Math.sin(taxi.angle) * 26;
+          npc.alert = 2.0;
+          break;
+        }
+      }
+
       if (hitBuilding) {
         taxi.speed = -taxi.speed * 0.45;
         taxi.x -= Math.cos(taxi.angle) * 14;
@@ -1676,6 +1690,16 @@
           state.money = Math.max(0, state.money - VIOLATION_MONEY_PENALTY);
           state.reputation = Math.max(0, state.reputation - VIOLATION_REP_PENALTY);
           setBanner("Binaya Çarptın!", `Binalardan birine çarptın: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`);
+        }
+      } else if (hitPedestrian) {
+        taxi.speed = -taxi.speed * 0.35;
+        taxi.x -= Math.cos(taxi.angle) * 16;
+        taxi.y -= Math.sin(taxi.angle) * 16;
+        if (state.pedHitCooldown <= 0) {
+          state.pedHitCooldown = 1.4;
+          state.money = Math.max(0, state.money - 25);
+          state.reputation = Math.max(0, state.reputation - 3);
+          setBanner("Yayaya Çarptın!", "Yayanın içinden geçtin / çarptın: -25 TL, -3 Ün.");
         }
       } else if (isInRiver(circlePos.x, circlePos.y) && !isOnBridge(circlePos.x, circlePos.y)) {
         taxi.speed = -taxi.speed * 0.4;
