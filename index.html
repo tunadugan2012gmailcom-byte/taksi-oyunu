@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Nehir Kenti Taksi 3D</title>
+  <title>Nehir Kenti Taksi 3D - Beyoğlu</title>
   <style>
     * {
       box-sizing: border-box;
@@ -356,7 +356,7 @@
 
     <div class="banner" id="missionBanner">
       <div class="banner-tag" id="bannerTag">Yeni Çağrı</div>
-      <div id="bannerText">Kaldırımda bekleyen yeşil müşterilere yanaş!</div>
+      <div id="bannerText">Kaldırımda bekleyen yeşil müşterilere 3 saat içinde yanaş!</div>
     </div>
   </div>
 
@@ -398,7 +398,7 @@
 
       <div class="station-goal">
         <div class="upgrade-info">
-          <h3>Nehir Kenti Taksi Durağı</h3>
+          <h3>Beyoğlu Taksi Durağı</h3>
           <p>Durağı satın alarak şoförlükten patronluğa geç ve oyunu bitir!</p>
         </div>
         <button class="station-btn" id="buyStationBtn">20000 TL - Satın Al</button>
@@ -408,9 +408,9 @@
 
   <div class="modal-overlay" id="victoryModal">
     <div class="modal-card" style="text-align:center;">
-      <h2 style="font-size:22px; color:#facc15; margin-bottom:10px;">Tebrikler, Taksi Durağı Artık Senin!</h2>
+      <h2 style="font-size:22px; color:#facc15; margin-bottom:10px;">Tebrikler, Beyoğlu Taksi Durağı Artık Senin!</h2>
       <p style="font-size:14px; color:#e2e8f0; line-height:1.5; margin-bottom:14px;" id="victoryStats">
-        Sıfır para ve sıfır ün ile başladığın Nehir Kenti'nde kendi taksi durağını satın aldın!
+        Sıfır para ve sıfır ün ile başladığın Beyoğlu'nda kendi taksi durağını satın aldın!
       </p>
       <div style="display:flex; gap:10px; justify-content:center;">
         <button class="buy-btn" id="continueFreeBtn">Serbest Sürüşe Devam Et</button>
@@ -452,6 +452,7 @@
     const STATION_COST = 20000;
     const VIOLATION_MONEY_PENALTY = 20;
     const VIOLATION_REP_PENALTY = 2;
+    const PICKUP_WAIT_LIMIT_GAME_MINUTES = 180;
 
     const renderer = new THREE.WebGLRenderer({ canvas: sceneCanvas, antialias: true, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -540,19 +541,19 @@
 
     function makeSignTexture(title, bgHex, fgHex) {
       const c = document.createElement("canvas");
-      c.width = 256;
+      c.width = 320;
       c.height = 64;
       const g = c.getContext("2d");
       g.fillStyle = bgHex;
-      g.fillRect(0, 0, 256, 64);
+      g.fillRect(0, 0, 320, 64);
       g.strokeStyle = "#facc15";
       g.lineWidth = 5;
-      g.strokeRect(3, 3, 250, 58);
+      g.strokeRect(3, 3, 314, 58);
       g.fillStyle = fgHex;
-      g.font = "bold 24px system-ui, sans-serif";
+      g.font = "bold 21px system-ui, sans-serif";
       g.textAlign = "center";
       g.textBaseline = "middle";
-      g.fillText(title, 128, 33);
+      g.fillText(title, 160, 33);
       return new THREE.CanvasTexture(c);
     }
 
@@ -588,6 +589,36 @@
     });
 
     const roads = [...hRoadObjs, ...vRoadObjs];
+
+    function snapToRoad(px, py) {
+      let best = { x: px, y: py, sideX: px, sideY: py, dist: Infinity };
+      for (const rd of roads) {
+        if (rd.dir === "h") {
+          const cy = rd.y + rd.h * 0.35;
+          const minX = rd.x + 120;
+          const maxX = rd.x + rd.w - 120;
+          const cx = Math.max(minX, Math.min(maxX, px));
+          const dist = Math.hypot(cx - px, cy - py);
+          if (dist < best.dist) {
+            const onTopSide = py <= rd.y + rd.h / 2;
+            const sy = onTopSide ? rd.y - SIDEWALK_W / 2 : rd.y + rd.h + SIDEWALK_W / 2;
+            best = { x: cx, y: cy, sideX: cx, sideY: sy, dist };
+          }
+        } else {
+          const cx = rd.x + rd.w * 0.35;
+          const minY = rd.y + 120;
+          const maxY = rd.y + rd.h - 120;
+          const cy = Math.max(minY, Math.min(maxY, py));
+          const dist = Math.hypot(cx - px, cy - py);
+          if (dist < best.dist) {
+            const onLeftSide = px <= rd.x + rd.w / 2;
+            const sx = onLeftSide ? rd.x - SIDEWALK_W / 2 : rd.x + rd.w + SIDEWALK_W / 2;
+            best = { x: cx, y: cy, sideX: sx, sideY: cy, dist };
+          }
+        }
+      }
+      return best;
+    }
 
     const rivers = [
       { x: -160, y: -WORLD_RADIUS, w: 320, h: WORLD_RADIUS * 2 },
@@ -652,7 +683,7 @@
       }
     }
 
-    function isClearOfAllRoadsAndSidewalks(rx, ry, rw, rh, extraPad = 48) {
+    function isClearOfAllRoadsAndSidewalks(rx, ry, rw, rh, extraPad = 60) {
       for (const rd of roads) {
         if (
           rx - extraPad < rd.x + rd.w &&
@@ -665,10 +696,10 @@
       }
       for (const sw of sidewalks) {
         if (
-          rx - 18 < sw.x + sw.w &&
-          rx + rw + 18 > sw.x &&
-          ry - 18 < sw.y + sw.h &&
-          ry + rh + 18 > sw.y
+          rx - 28 < sw.x + sw.w &&
+          rx + rw + 28 > sw.x &&
+          ry - 28 < sw.y + sw.h &&
+          ry + rh + 28 > sw.y
         ) {
           return false;
         }
@@ -685,10 +716,10 @@
       }
       for (const br of bridges) {
         if (
-          rx - 24 < br.x + br.w &&
-          rx + rw + 24 > br.x &&
-          ry - 24 < br.y + br.h &&
-          ry + rh + 24 > br.y
+          rx - 30 < br.x + br.w &&
+          rx + rw + 30 > br.x &&
+          ry - 30 < br.y + br.h &&
+          ry + rh + 30 > br.y
         ) {
           return false;
         }
@@ -701,32 +732,32 @@
         [rx + rw / 2, ry + rh / 2]
       ];
       for (const [cx, cy] of corners) {
-        if (Math.hypot(cx, cy) > RING_ROAD_R - RING_ROAD_W / 2 - 70) {
+        if (Math.hypot(cx, cy) > RING_ROAD_R - RING_ROAD_W / 2 - 90) {
           return false;
         }
       }
       return true;
     }
 
-    // Taksi Duragi - yollardan ve kaldirimlardan tamamen icerideki blokta guvenli konum
-    const STATION_POS = { x: -435, y: -930, w: 120, h: 64 };
+    const STATION_POS = { x: -1520, y: -1520, w: 120, h: 64 };
+    const GALATA_TOWER_POS = { x: 1120, y: -1460, radius: 34, height: 210 };
 
     const rawLandmarks = [
-      { name: "GÜNEY SİNEMA", x: 2380, y: -760, w: 136, h: 88, height: 84, bg: "#7c2d12", fg: "#fef08a" },
-      { name: "KUZEY SİNEMA", x: 2380, y: -3560, w: 136, h: 88, height: 86, bg: "#9a3412", fg: "#fde047" },
-      { name: "ÜNİVERSİTE", x: 1120, y: 610, w: 144, h: 92, height: 96, bg: "#1e3a8a", fg: "#f8fafc" },
-      { name: "TEKNİK ÜNİ.", x: -3120, y: -760, w: 148, h: 92, height: 98, bg: "#1d4ed8", fg: "#fef08a" },
-      { name: "KLİNİK", x: -435, y: -1120, w: 124, h: 84, height: 78, bg: "#065f46", fg: "#ecfdf5" },
-      { name: "ŞEHİR HASTANESİ", x: -3120, y: 1990, w: 152, h: 92, height: 92, bg: "#047857", fg: "#ffffff" },
-      { name: "MÜZE", x: -435, y: 1990, w: 132, h: 86, height: 86, bg: "#4c1d95", fg: "#fde047" },
-      { name: "STADYUM", x: 2380, y: 1990, w: 148, h: 92, height: 76, bg: "#0f766e", fg: "#facc15" },
-      { name: "AVM", x: 3880, y: -760, w: 144, h: 90, height: 82, bg: "#be185d", fg: "#fef08a" },
-      { name: "KÜTÜPHANE", x: -3120, y: -3560, w: 142, h: 88, height: 80, bg: "#3730a3", fg: "#f8fafc" },
-      { name: "KONSER SALONU", x: 3880, y: 1990, w: 150, h: 90, height: 88, bg: "#6d28d9", fg: "#fde047" },
-      { name: "TİYATRO", x: -435, y: -3560, w: 136, h: 86, height: 78, bg: "#991b1b", fg: "#fef08a" }
+      { name: "BEYOĞLU SİNEMASI", x: 2380, y: -1160, w: 144, h: 88, height: 84, bg: "#7c2d12", fg: "#fef08a" },
+      { name: "BEYOĞLU KUZEY SİNEMASI", x: 2380, y: -3960, w: 148, h: 88, height: 86, bg: "#9a3412", fg: "#fde047" },
+      { name: "BEYOĞLU ÜNİVERSİTESİ", x: 1120, y: 240, w: 152, h: 92, height: 96, bg: "#1e3a8a", fg: "#f8fafc" },
+      { name: "BEYOĞLU TEKNİK ÜNİ.", x: -3120, y: -1160, w: 152, h: 92, height: 98, bg: "#1d4ed8", fg: "#fef08a" },
+      { name: "BEYOĞLU KLİNİĞİ", x: -420, y: -1360, w: 136, h: 84, height: 78, bg: "#065f46", fg: "#ecfdf5" },
+      { name: "BEYOĞLU HASTANESİ", x: -3120, y: 1580, w: 156, h: 92, height: 92, bg: "#047857", fg: "#ffffff" },
+      { name: "BEYOĞLU MÜZESİ", x: -420, y: 1580, w: 140, h: 86, height: 86, bg: "#4c1d95", fg: "#fde047" },
+      { name: "BEYOĞLU STADYUMU", x: 2380, y: 1580, w: 152, h: 92, height: 76, bg: "#0f766e", fg: "#facc15" },
+      { name: "BEYOĞLU AVM", x: 3880, y: -1160, w: 148, h: 90, height: 82, bg: "#be185d", fg: "#fef08a" },
+      { name: "BEYOĞLU KÜTÜPHANESİ", x: -3120, y: -3960, w: 152, h: 88, height: 80, bg: "#3730a3", fg: "#f8fafc" },
+      { name: "BEYOĞLU KONSER SALONU", x: 3880, y: 1580, w: 156, h: 90, height: 88, bg: "#6d28d9", fg: "#fde047" },
+      { name: "BEYOĞLU TİYATROSU", x: -420, y: -3960, w: 148, h: 86, height: 78, bg: "#991b1b", fg: "#fef08a" }
     ];
 
-    const landmarks = rawLandmarks.filter((lm) => isClearOfAllRoadsAndSidewalks(lm.x, lm.y, lm.w, lm.h, 48));
+    const landmarks = rawLandmarks.filter((lm) => isClearOfAllRoadsAndSidewalks(lm.x, lm.y, lm.w, lm.h, 60));
 
     const houses = [];
     const buildingTypes = ["cottage", "modern", "townhouse", "tower"];
@@ -734,19 +765,22 @@
     const roofPalette = [0xe2e8f0, 0xfdba74, 0x94a3b8, 0xfef08a, 0xcbd5e1];
 
     function canPlaceHouse(rx, ry, rw, rh) {
-      if (!isClearOfAllRoadsAndSidewalks(rx, ry, rw, rh, 48)) {
+      if (!isClearOfAllRoadsAndSidewalks(rx, ry, rw, rh, 60)) {
         return false;
       }
       if (
-        rx - 30 < STATION_POS.x + STATION_POS.w &&
-        rx + rw + 30 > STATION_POS.x &&
-        ry - 30 < STATION_POS.y + STATION_POS.h &&
-        ry + rh + 30 > STATION_POS.y
+        rx - 140 < STATION_POS.x + STATION_POS.w &&
+        rx + rw + 140 > STATION_POS.x &&
+        ry - 140 < STATION_POS.y + STATION_POS.h &&
+        ry + rh + 140 > STATION_POS.y
       ) {
         return false;
       }
+      if (Math.hypot(rx + rw / 2 - GALATA_TOWER_POS.x, ry + rh / 2 - GALATA_TOWER_POS.y) < 185) {
+        return false;
+      }
       for (const lm of landmarks) {
-        if (rx - 36 < lm.x + lm.w && rx + rw + 36 > lm.x && ry - 36 < lm.y + lm.h && ry + rh + 36 > lm.y) {
+        if (rx - 40 < lm.x + lm.w && rx + rw + 40 > lm.x && ry - 40 < lm.y + lm.h && ry + rh + 40 > lm.y) {
           return false;
         }
       }
@@ -764,16 +798,16 @@
 
     for (let gx = 0; gx < gridXEdges.length - 1; gx++) {
       for (let gy = 0; gy < gridYEdges.length - 1; gy++) {
-        const bx0 = gridXEdges[gx] + 265;
-        const bx1 = gridXEdges[gx + 1] - 70;
-        const by0 = gridYEdges[gy] + 265;
-        const by1 = gridYEdges[gy + 1] - 70;
+        const bx0 = gridXEdges[gx] + 280;
+        const bx1 = gridXEdges[gx + 1] - 85;
+        const by0 = gridYEdges[gy] + 280;
+        const by1 = gridYEdges[gy + 1] - 85;
         if (bx1 - bx0 < 160 || by1 - by0 < 160) continue;
 
         for (let hx = bx0; hx < bx1 - 90; hx += 170) {
           for (let hy = by0; hy < by1 - 90; hy += 170) {
-            const jx = hx + (pseudoRand() - 0.5) * 16;
-            const jy = hy + (pseudoRand() - 0.5) * 16;
+            const jx = hx + (pseudoRand() - 0.5) * 14;
+            const jy = hy + (pseudoRand() - 0.5) * 14;
             if (pseudoRand() < 0.14) continue;
 
             const kind = buildingTypes[Math.floor(pseudoRand() * buildingTypes.length)];
@@ -802,12 +836,6 @@
       }
     }
 
-    const solidStructures = [
-      ...houses.map((h) => ({ x: h.x, y: h.y, w: h.w, h: h.h })),
-      ...landmarks.map((lm) => ({ x: lm.x, y: lm.y, w: lm.w, h: lm.h })),
-      { x: STATION_POS.x, y: STATION_POS.y, w: STATION_POS.w, h: STATION_POS.h }
-    ];
-
     const crosswalks = [
       { x: -605, y: -605, w: LANE_W * 2 + 10, h: 16 },
       { x: 795, y: -605, w: LANE_W * 4 + 10, h: 16 },
@@ -828,10 +856,39 @@
       { id: "tl7", x: -3425, y: -625, zoneX: -3400, zoneY: -600, zoneW: LANE_W * 4, zoneH: LANE_W * 4, phaseOffset: 6.1 }
     ];
 
+    const pineSpots = [];
+    for (let i = 0; i < 64; i++) {
+      const ang = (i / 64) * Math.PI * 2;
+      const rad = 1100 + ((i * 971) % 5400);
+      const tx = Math.cos(ang) * rad;
+      const tz = Math.sin(ang) * rad;
+      if (!canPlaceHouse(tx - 18, tz - 18, 36, 36)) continue;
+      if (Math.hypot(tx - STATION_POS.x - STATION_POS.w / 2, tz - STATION_POS.y - STATION_POS.h / 2) < 160) continue;
+      if (Math.hypot(tx - GALATA_TOWER_POS.x, tz - GALATA_TOWER_POS.y) < 160) continue;
+      if (houses.some((h) => Math.hypot(h.x + h.w / 2 - tx, h.y + h.h / 2 - tz) < 95)) continue;
+      if (landmarks.some((lm) => Math.hypot(lm.x + lm.w / 2 - tx, lm.y + lm.h / 2 - tz) < 110)) continue;
+      pineSpots.push([tx, tz]);
+    }
+
+    const solidStructures = [
+      ...houses.map((h) => ({ x: h.x, y: h.y, w: h.w, h: h.h })),
+      ...landmarks.map((lm) => ({ x: lm.x, y: lm.y, w: lm.w, h: lm.h })),
+      { x: STATION_POS.x, y: STATION_POS.y, w: STATION_POS.w, h: STATION_POS.h },
+      {
+        x: GALATA_TOWER_POS.x - GALATA_TOWER_POS.radius,
+        y: GALATA_TOWER_POS.y - GALATA_TOWER_POS.radius,
+        w: GALATA_TOWER_POS.radius * 2,
+        h: GALATA_TOWER_POS.radius * 2
+      },
+      ...pineSpots.map(([tx, tz]) => ({ x: tx - 10, y: tz - 10, w: 20, h: 20 })),
+      ...trafficLights.map((tl) => ({ x: tl.x - 8, y: tl.y - 8, w: 16, h: 16 }))
+    ];
+
     const state = {
       money: 0,
       reputation: 0,
       minutes: 6 * 60,
+      pickupWaitMinutes: 0,
       lightCycle: 0,
       sleeping: false,
       paused: false,
@@ -845,8 +902,8 @@
     };
 
     const taxi = {
-      x: -420,
-      y: -520,
+      x: -240,
+      y: -492,
       angle: 0,
       speed: 0,
       baseMaxSpeed: 435,
@@ -874,127 +931,268 @@
     function getTurnSpeed() { return taxi.baseTurnSpeed + taxi.upgrades.handling * 0.28; }
     function getBrakePower() { return 540 + taxi.upgrades.handling * 85; }
 
-    // Hareketli yayalar - her biri kaldirim uzerinde yurur ve taksiyle carpistiginda ceza verir
     const npcs = [
-      { x: -380, y: -613, vx: 44, vy: 0, alert: 0, hitCooldown: 0 },
-      { x: 1180, y: -613, vx: -46, vy: 0, alert: 0, hitCooldown: 0 },
-      { x: -613, y: 340, vx: 0, vy: 42, alert: 0, hitCooldown: 0 },
-      { x: 1120, y: 787, vx: 48, vy: 0, alert: 0, hitCooldown: 0 },
-      { x: 1700, y: 2187, vx: -42, vy: 0, alert: 0, hitCooldown: 0 },
-      { x: -2600, y: -613, vx: 45, vy: 0, alert: 0, hitCooldown: 0 },
-      { x: 2800, y: -3413, vx: -44, vy: 0, alert: 0, hitCooldown: 0 }
+      { x: -380, y: -613, vx: 44, vy: 0, alert: 0, minX: -1750, maxX: -850, fixedY: -613 },
+      { x: 1180, y: -613, vx: -46, vy: 0, alert: 0, minX: 1050, maxX: 1950, fixedY: -613 },
+      { x: -613, y: 340, vx: 0, vy: 42, alert: 0, fixedX: -613, minY: 220, maxY: 560 },
+      { x: 1120, y: 787, vx: 48, vy: 0, alert: 0, minX: 1050, maxX: 1950, fixedY: 787 },
+      { x: 1700, y: 2187, vx: -42, vy: 0, alert: 0, minX: 1050, maxX: 1950, fixedY: 2187 },
+      { x: -2600, y: -613, vx: 45, vy: 0, alert: 0, minX: -3150, maxX: -2250, fixedY: -613 },
+      { x: 2800, y: -3413, vx: -44, vy: 0, alert: 0, minX: 2450, maxX: 3350, fixedY: -3413 }
     ];
 
-    const trafficCars = [
-      { x: -300, y: -545, vx: 150, vy: 0, w: 40, h: 21, color: 0x60a5fa, stopped: 0 },
-      { x: 1450, y: -440, vx: -155, vy: 0, w: 40, h: 21, color: 0xf87171, stopped: 0 },
-      { x: -575, y: 420, vx: 0, vy: 130, w: 40, h: 21, color: 0x34d399, stopped: 0 },
-      { x: 845, y: -320, vx: 0, vy: 145, w: 40, h: 21, color: 0xc084fc, stopped: 0 },
-      { x: 1600, y: 2240, vx: 150, vy: 0, w: 40, h: 21, color: 0x38bdf8, stopped: 0 },
-      { x: -2500, y: -545, vx: 145, vy: 0, w: 40, h: 21, color: 0xfb923c, stopped: 0 },
-      { x: 2600, y: -3340, vx: -150, vy: 0, w: 40, h: 21, color: 0x2dd4bf, stopped: 0 },
-      { x: 3645, y: 500, vx: 0, vy: -140, w: 40, h: 21, color: 0xf472b6, stopped: 0 }
-    ];
+    function buildLaneLockedTrafficCars() {
+      const h4Road = hRoadObjs[3];
+      const h2Road = hRoadObjs[1];
+      const h4BottomRoad = hRoadObjs[5];
+      const h4LowerRoad = hRoadObjs[7];
+      const v2Road = vRoadObjs[3];
+      const v4Road = vRoadObjs[4];
+      const v4WestRoad = vRoadObjs[2];
 
-    // Musteriler kaldirimda bekler (sideX, sideY), taksi ise yol kenarindaki durak noktasina (x, y) yaklasir
-    const passengerGroups = [
+      return [
+        {
+          x: Math.max(h4Road.x + 120, -1400),
+          y: h4Road.y + h4Road.h * 0.25,
+          vx: 150, vy: 0, w: 40, h: 21, color: 0x60a5fa, stopped: 0,
+          axis: "x", min: h4Road.x + 100, max: h4Road.x + h4Road.w - 100, fixed: h4Road.y + h4Road.h * 0.25
+        },
+        {
+          x: Math.max(h4Road.x + 120, -420),
+          y: h4Road.y + h4Road.h * 0.25,
+          vx: 140, vy: 0, w: 40, h: 21, color: 0xfacc15, stopped: 0,
+          axis: "x", min: h4Road.x + 100, max: h4Road.x + h4Road.w - 100, fixed: h4Road.y + h4Road.h * 0.25
+        },
+        {
+          x: Math.min(h4Road.x + h4Road.w - 140, 1800),
+          y: h4Road.y + h4Road.h * 0.75,
+          vx: -155, vy: 0, w: 40, h: 21, color: 0xf87171, stopped: 0,
+          axis: "x", min: h4Road.x + 100, max: h4Road.x + h4Road.w - 100, fixed: h4Road.y + h4Road.h * 0.75
+        },
+        {
+          x: Math.min(h4Road.x + h4Road.w - 140, 2950),
+          y: h4Road.y + h4Road.h * 0.75,
+          vx: -160, vy: 0, w: 40, h: 21, color: 0x38bdf8, stopped: 0,
+          axis: "x", min: h4Road.x + 100, max: h4Road.x + h4Road.w - 100, fixed: h4Road.y + h4Road.h * 0.75
+        },
+        {
+          x: v2Road.x + v2Road.w * 0.5,
+          y: Math.max(v2Road.y + 120, 240),
+          vx: 0, vy: 130, w: 40, h: 21, color: 0x34d399, stopped: 0,
+          axis: "y", min: v2Road.y + 100, max: v2Road.y + v2Road.h - 100, fixed: v2Road.x + v2Road.w * 0.5
+        },
+        {
+          x: v4Road.x + v4Road.w * 0.25,
+          y: Math.max(v4Road.y + 120, -260),
+          vx: 0, vy: 145, w: 40, h: 21, color: 0xc084fc, stopped: 0,
+          axis: "y", min: v4Road.y + 100, max: v4Road.y + v4Road.h - 100, fixed: v4Road.x + v4Road.w * 0.25
+        },
+        {
+          x: v4Road.x + v4Road.w * 0.25,
+          y: Math.max(v4Road.y + 120, 1250),
+          vx: 0, vy: 150, w: 40, h: 21, color: 0xf97316, stopped: 0,
+          axis: "y", min: v4Road.y + 100, max: v4Road.y + v4Road.h - 100, fixed: v4Road.x + v4Road.w * 0.25
+        },
+        {
+          x: Math.max(h4BottomRoad.x + 120, 1400),
+          y: h4BottomRoad.y + h4BottomRoad.h * 0.25,
+          vx: 150, vy: 0, w: 40, h: 21, color: 0x38bdf8, stopped: 0,
+          axis: "x", min: h4BottomRoad.x + 100, max: h4BottomRoad.x + h4BottomRoad.w - 100, fixed: h4BottomRoad.y + h4BottomRoad.h * 0.25
+        },
+        {
+          x: Math.min(h4BottomRoad.x + h4BottomRoad.w - 140, 2600),
+          y: h4BottomRoad.y + h4BottomRoad.h * 0.75,
+          vx: -148, vy: 0, w: 40, h: 21, color: 0xf472b6, stopped: 0,
+          axis: "x", min: h4BottomRoad.x + 100, max: h4BottomRoad.x + h4BottomRoad.w - 100, fixed: h4BottomRoad.y + h4BottomRoad.h * 0.75
+        },
+        {
+          x: Math.max(h4Road.x + 120, -2600),
+          y: h4Road.y + h4Road.h * 0.25,
+          vx: 145, vy: 0, w: 40, h: 21, color: 0xfb923c, stopped: 0,
+          axis: "x", min: h4Road.x + 100, max: h4Road.x + h4Road.w - 100, fixed: h4Road.y + h4Road.h * 0.25
+        },
+        {
+          x: Math.min(h4Road.x + h4Road.w - 140, -1950),
+          y: h4Road.y + h4Road.h * 0.75,
+          vx: -152, vy: 0, w: 40, h: 21, color: 0x2dd4bf, stopped: 0,
+          axis: "x", min: h4Road.x + 100, max: h4Road.x + h4Road.w - 100, fixed: h4Road.y + h4Road.h * 0.75
+        },
+        {
+          x: Math.min(h2Road.x + h2Road.w - 140, 2700),
+          y: h2Road.y + h2Road.h * 0.5,
+          vx: -150, vy: 0, w: 40, h: 21, color: 0x2dd4bf, stopped: 0,
+          axis: "x", min: h2Road.x + 100, max: h2Road.x + h2Road.w - 100, fixed: h2Road.y + h2Road.h * 0.5
+        },
+        {
+          x: v4Road.x + v4Road.w * 0.75,
+          y: Math.max(v4Road.y + 120, 350),
+          vx: 0, vy: -140, w: 40, h: 21, color: 0xf472b6, stopped: 0,
+          axis: "y", min: v4Road.y + 100, max: v4Road.y + v4Road.h - 100, fixed: v4Road.x + v4Road.w * 0.75
+        },
+        {
+          x: v4Road.x + v4Road.w * 0.75,
+          y: Math.max(v4Road.y + 120, -1450),
+          vx: 0, vy: -145, w: 40, h: 21, color: 0x60a5fa, stopped: 0,
+          axis: "y", min: v4Road.y + 100, max: v4Road.y + v4Road.h - 100, fixed: v4Road.x + v4Road.w * 0.75
+        },
+        {
+          x: v4WestRoad.x + v4WestRoad.w * 0.25,
+          y: Math.max(v4WestRoad.y + 120, -1100),
+          vx: 0, vy: 142, w: 40, h: 21, color: 0xa3e635, stopped: 0,
+          axis: "y", min: v4WestRoad.y + 100, max: v4WestRoad.y + v4WestRoad.h - 100, fixed: v4WestRoad.x + v4WestRoad.w * 0.25
+        },
+        {
+          x: Math.max(h4LowerRoad.x + 120, 850),
+          y: h4LowerRoad.y + h4LowerRoad.h * 0.25,
+          vx: 155, vy: 0, w: 40, h: 21, color: 0xe879f9, stopped: 0,
+          axis: "x", min: h4LowerRoad.x + 100, max: h4LowerRoad.x + h4LowerRoad.w - 100, fixed: h4LowerRoad.y + h4LowerRoad.h * 0.25
+        }
+      ];
+    }
+
+    const trafficCars = buildLaneLockedTrafficCars();
+
+    const rawPassengerGroups = [
       {
         count: 1,
-        intro: "Merhaba kaptan, ben mimar Selin. Bizi GÜNEY SİNEMA binasına bırakır mısın?",
-        farewell: "Tam vaktinde sinemaya yetiştirdin, teşekkürler kaptan!",
-        pickup: { x: -320, y: -568, sideX: -320, sideY: -613 },
-        dropoff: { x: 2440, y: -568, place: "GÜNEY SİNEMA" },
+        intro: "Merhaba kaptan, ben mimar Selin. Bizi BEYOĞLU SİNEMASI binasına bırakır mısın?",
+        farewell: "Tam vaktinde Beyoğlu Sineması'na yetiştirdin, teşekkürler kaptan!",
+        pickupHint: { x: -320, y: -492 },
+        dropoffHint: { x: 2440, y: -492 },
+        place: "BEYOĞLU SİNEMASI",
         baseFare: 520
       },
       {
+        count: 2,
+        intro: "Manzara için GALATA KULESİ yakınına gider misin kaptan?",
+        farewell: "Galata Kulesi'ne harika bir yolculuk oldu, sağ olasın!",
+        pickupHint: { x: -1850, y: -492 },
+        dropoffHint: { x: 1120, y: -546 },
+        place: "GALATA KULESİ",
+        baseFare: 740
+      },
+      {
         count: 3,
-        intro: "Biz üniversite öğrencileriyiz, bizi ÜNİVERSİTE binasının önündeki yola götürür müsün?",
-        farewell: "Eline sağlık abi, derslere yetiştik!",
-        pickup: { x: -568, y: 1750, sideX: -613, sideY: 1750 },
-        dropoff: { x: 1180, y: 828, place: "ÜNİVERSİTE" },
+        intro: "Biz üniversite öğrencileriyiz, bizi BEYOĞLU ÜNİVERSİTESİ önündeki yola götürür müsün?",
+        farewell: "Eline sağlık abi, Beyoğlu Üniversitesi derslerine yetiştik!",
+        pickupHint: { x: -575, y: 1750 },
+        dropoffHint: { x: 1180, y: 830 },
+        place: "BEYOĞLU ÜNİVERSİTESİ",
         baseFare: 680
       },
       {
         count: 1,
-        intro: "İyi günler, ben doktor Kerem. KLİNİK tabelalı binaya yetişmem lazım.",
-        farewell: "Çok sağ ol, rahat bir yolculuktu.",
-        pickup: { x: 1080, y: 232, sideX: 1080, sideY: 187 },
-        dropoff: { x: -400, y: -568, place: "KLİNİK" },
+        intro: "İyi günler, ben doktor Kerem. BEYOĞLU KLİNİĞİ tabelalı binaya yetişmem lazım.",
+        farewell: "Çok sağ ol, Beyoğlu Kliniği'ne rahat geldim.",
+        pickupHint: { x: 1080, y: 220 },
+        dropoffHint: { x: -400, y: -492 },
+        place: "BEYOĞLU KLİNİĞİ",
         baseFare: 600
       },
       {
         count: 4,
-        intro: "Biz mühendislik öğrencileri, TEKNİK ÜNİ. kampüsüne giden yola bırakır mısın?",
+        intro: "Biz mühendislik öğrencileri, BEYOĞLU TEKNİK ÜNİ. kampüsüne giden yola bırakır mısın?",
         farewell: "Laboratuvara tam zamanında ulaştık, sağ olasın!",
-        pickup: { x: 2276, y: 1450, sideX: 2321, sideY: 1450 },
-        dropoff: { x: -3040, y: -568, place: "TEKNİK ÜNİ." },
+        pickupHint: { x: 2260, y: 1450 },
+        dropoffHint: { x: -3040, y: -492 },
+        place: "BEYOĞLU TEKNİK ÜNİ.",
         baseFare: 920
       },
       {
         count: 2,
-        intro: "Biz iki sinemaseveriz, KUZEY SİNEMA binasının yanındaki caddede ineceğiz.",
+        intro: "Biz iki sinemaseveriz, BEYOĞLU KUZEY SİNEMASI yanındaki caddede ineceğiz.",
         farewell: "Harika bir sürüş oldu, iyi seyirler!",
-        pickup: { x: -1968, y: -568, sideX: -2013, sideY: -568 },
-        dropoff: { x: 2440, y: -3368, place: "KUZEY SİNEMA" },
+        pickupHint: { x: -1950, y: -492 },
+        dropoffHint: { x: 2440, y: -3345 },
+        place: "BEYOĞLU KUZEY SİNEMASI",
         baseFare: 760
       },
       {
+        count: 3,
+        intro: "Fotoğraf çekimi için GALATA KULESİ yakınındaki yola bırakır mısın?",
+        farewell: "Tam Galata Kulesi'nin yanında indirdin, teşekkürler!",
+        pickupHint: { x: 2450, y: 2245 },
+        dropoffHint: { x: 1120, y: -546 },
+        place: "GALATA KULESİ",
+        baseFare: 880
+      },
+      {
         count: 2,
-        intro: "Acil nöbet değişimimiz var, bizi ŞEHİR HASTANESİ yakınına bırakır mısın?",
+        intro: "Acil nöbet değişimimiz var, bizi BEYOĞLU HASTANESİ yakınına bırakır mısın?",
         farewell: "Teşekkürler kaptan, görevimize geçtik!",
-        pickup: { x: 2450, y: -3368, sideX: 2450, sideY: -3413 },
-        dropoff: { x: -3040, y: 2228, place: "ŞEHİR HASTANESİ" },
+        pickupHint: { x: 2450, y: -3345 },
+        dropoffHint: { x: -3040, y: 2245 },
+        place: "BEYOĞLU HASTANESİ",
         baseFare: 890
       },
       {
         count: 3,
-        intro: "Biz sanat tarihçileriyiz, MÜZE binasının önündeki yola bırakır mısın?",
+        intro: "Biz sanat tarihçileriyiz, BEYOĞLU MÜZESİ önündeki yola bırakır mısın?",
         farewell: "Sergiye rahatça yetiştik, teşekkür ederiz!",
-        pickup: { x: 3640, y: -568, sideX: 3640, sideY: -613 },
-        dropoff: { x: -390, y: 2228, place: "MÜZE" },
+        pickupHint: { x: 3640, y: -492 },
+        dropoffHint: { x: -390, y: 2245 },
+        place: "BEYOĞLU MÜZESİ",
         baseFare: 840
       },
       {
         count: 4,
-        intro: "Biz dört taraftarız, maç için STADYUM binasının yanındaki yola ineceğiz!",
+        intro: "Biz dört taraftarız, maç için BEYOĞLU STADYUMU yanındaki yola ineceğiz!",
         farewell: "Tribünlere tam vaktinde geldik, sağ olasın kaptan!",
-        pickup: { x: -3368, y: -568, sideX: -3413, sideY: -568 },
-        dropoff: { x: 2450, y: 2228, place: "STADYUM" },
+        pickupHint: { x: -3350, y: -492 },
+        dropoffHint: { x: 2450, y: 2245 },
+        place: "BEYOĞLU STADYUMU",
         baseFare: 960
       },
       {
         count: 2,
-        intro: "Alışverişe çıkıyoruz, bizi AVM tabelalı binanın önündeki yola bırakır mısın?",
+        intro: "Alışverişe çıkıyoruz, bizi BEYOĞLU AVM tabelalı binanın önündeki yola bırakır mısın?",
         farewell: "Çok pratik oldu, teşekkürler!",
-        pickup: { x: -390, y: 2228, sideX: -435, sideY: 2174 },
-        dropoff: { x: 3940, y: -568, place: "AVM" },
+        pickupHint: { x: -390, y: 2245 },
+        dropoffHint: { x: 3940, y: -492 },
+        place: "BEYOĞLU AVM",
         baseFare: 860
       },
       {
         count: 1,
-        intro: "Araştırma yapacağım, beni KÜTÜPHANE binasının yakınındaki caddede bırakır mısın?",
+        intro: "Araştırma yapacağım, beni BEYOĞLU KÜTÜPHANESİ yakınındaki caddede bırakır mısın?",
         farewell: "Sessiz ve sakin bir yolculuktu, sağ olasın.",
-        pickup: { x: 2380, y: 2228, sideX: 2380, sideY: 2174 },
-        dropoff: { x: -3040, y: -3368, place: "KÜTÜPHANE" },
+        pickupHint: { x: 2380, y: 2245 },
+        dropoffHint: { x: -3040, y: -3345 },
+        place: "BEYOĞLU KÜTÜPHANESİ",
         baseFare: 940
       },
       {
         count: 3,
-        intro: "Akşam konserine gidiyoruz, KONSER SALONU önündeki yola götürür müsün?",
+        intro: "Akşam konserine gidiyoruz, BEYOĞLU KONSER SALONU önündeki yola götürür müsün?",
         farewell: "Müzik gibi yolculuktu, teşekkürler abi!",
-        pickup: { x: -3040, y: -3368, sideX: -3040, sideY: -3413 },
-        dropoff: { x: 3940, y: 2228, place: "KONSER SALONU" },
+        pickupHint: { x: -3040, y: -3345 },
+        dropoffHint: { x: 3940, y: 2245 },
+        place: "BEYOĞLU KONSER SALONU",
         baseFare: 980
       },
       {
         count: 2,
-        intro: "Oyun başlamak üzere, bizi TİYATRO binasının yanındaki caddede bırakır mısın?",
+        intro: "Oyun başlamak üzere, bizi BEYOĞLU TİYATROSU yanındaki caddede bırakır mısın?",
         farewell: "Tam perdeden önce yetiştirdin, çok sağ ol!",
-        pickup: { x: 3800, y: 2228, sideX: 3727, sideY: 2228 },
-        dropoff: { x: -390, y: -3368, place: "TİYATRO" },
+        pickupHint: { x: 3800, y: 2245 },
+        dropoffHint: { x: -390, y: -3345 },
+        place: "BEYOĞLU TİYATROSU",
         baseFare: 880
       }
     ];
+
+    const passengerGroups = rawPassengerGroups.map((g) => {
+      const pSnap = snapToRoad(g.pickupHint.x, g.pickupHint.y);
+      const dSnap = snapToRoad(g.dropoffHint.x, g.dropoffHint.y);
+      return {
+        count: g.count,
+        intro: g.intro,
+        farewell: g.farewell,
+        pickup: { x: pSnap.x, y: pSnap.y, sideX: pSnap.sideX, sideY: pSnap.sideY },
+        dropoff: { x: dSnap.x, y: dSnap.y, place: g.place },
+        baseFare: g.baseFare
+      };
+    });
 
     let currentIdx = 0;
     let activeGroup = passengerGroups[0];
@@ -1128,6 +1326,76 @@
       worldGroup.add(bm);
     }
 
+    let galataBeacon;
+    function createGalataTower() {
+      const g = new THREE.Group();
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xc2b29b, roughness: 0.78, metalness: 0.05 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x8d7b68, roughness: 0.7 });
+      const windowMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x2d4a53, roughness: 0.45, metalness: 0.35 });
+      const spireMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.6 });
+
+      const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(36, 39, 18, 24), trimMat);
+      basePlinth.position.y = 9;
+      basePlinth.castShadow = true;
+      basePlinth.receiveShadow = true;
+      g.add(basePlinth);
+
+      const mainShaft = new THREE.Mesh(new THREE.CylinderGeometry(31, 33, 142, 24), stoneMat);
+      mainShaft.position.y = 89;
+      mainShaft.castShadow = true;
+      mainShaft.receiveShadow = true;
+      g.add(mainShaft);
+
+      for (let tier = 0; tier < 3; tier++) {
+        const wy = 45 + tier * 36;
+        for (let wIdx = 0; wIdx < 8; wIdx++) {
+          const ang = (wIdx / 8) * Math.PI * 2;
+          const win = new THREE.Mesh(new THREE.BoxGeometry(4.5, 9, 3), windowMat);
+          win.position.set(Math.cos(ang) * 32.2, wy, Math.sin(ang) * 32.2);
+          win.rotation.y = -ang + Math.PI / 2;
+          g.add(win);
+        }
+      }
+
+      const balconyRing = new THREE.Mesh(new THREE.CylinderGeometry(38, 33, 10, 24), trimMat);
+      balconyRing.position.y = 163;
+      balconyRing.castShadow = true;
+      g.add(balconyRing);
+
+      const crownChamber = new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 16, 24), stoneMat);
+      crownChamber.position.y = 176;
+      crownChamber.castShadow = true;
+      g.add(crownChamber);
+
+      const coneRoof = new THREE.Mesh(new THREE.ConeGeometry(30, 42, 24), roofMat);
+      coneRoof.position.y = 205;
+      coneRoof.castShadow = true;
+      g.add(coneRoof);
+
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.8, 22, 10), spireMat);
+      spire.position.y = 236;
+      g.add(spire);
+
+      const signBoard = new THREE.Mesh(
+        new THREE.PlaneGeometry(132, 24),
+        new THREE.MeshBasicMaterial({ map: makeSignTexture("GALATA KULESİ", "#1e293b", "#facc15"), side: THREE.DoubleSide })
+      );
+      signBoard.position.set(0, 152, 0);
+      g.add(signBoard);
+
+      galataBeacon = new THREE.Mesh(
+        new THREE.OctahedronGeometry(13, 0),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+      );
+      galataBeacon.position.set(0, 268, 0);
+      g.add(galataBeacon);
+
+      g.position.set(GALATA_TOWER_POS.x, 0, GALATA_TOWER_POS.y);
+      return g;
+    }
+    worldGroup.add(createGalataTower());
+
     for (const lm of landmarks) {
       const lg = new THREE.Group();
       const body = new THREE.Mesh(
@@ -1141,7 +1409,7 @@
 
       const signTex = makeSignTexture(lm.name, lm.bg, lm.fg);
       const signBoard = new THREE.Mesh(
-        new THREE.PlaneGeometry(Math.max(92, lm.w * 0.9), 22),
+        new THREE.PlaneGeometry(Math.max(116, lm.w * 0.96), 22),
         new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide })
       );
       signBoard.position.set(0, lm.height + 14, 0);
@@ -1191,17 +1459,6 @@
     if (bRoofInst.instanceColor) bRoofInst.instanceColor.needsUpdate = true;
     worldGroup.add(bBodyInst, bRoofInst);
 
-    const pineSpots = [];
-    for (let i = 0; i < 64; i++) {
-      const ang = (i / 64) * Math.PI * 2;
-      const rad = 1100 + ((i * 971) % 5400);
-      const tx = Math.cos(ang) * rad;
-      const tz = Math.sin(ang) * rad;
-      if (!canPlaceHouse(tx - 18, tz - 18, 36, 36)) continue;
-      if (solidStructures.some((h) => Math.hypot(h.x + h.w / 2 - tx, h.y + h.h / 2 - tz) < 95)) continue;
-      pineSpots.push([tx, tz]);
-    }
-
     const trunkInst = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(2.8, 4, 16, 6),
       new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.9 }),
@@ -1241,8 +1498,8 @@
     worldGroup.add(stationMesh);
 
     const stationSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(118, 22),
-      new THREE.MeshBasicMaterial({ map: makeSignTexture("TAKSİ DURAĞI", "#0f172a", "#facc15"), side: THREE.DoubleSide })
+      new THREE.PlaneGeometry(132, 22),
+      new THREE.MeshBasicMaterial({ map: makeSignTexture("BEYOĞLU DURAĞI", "#0f172a", "#facc15"), side: THREE.DoubleSide })
     );
     stationSign.position.set(STATION_POS.x + STATION_POS.w / 2, 60, STATION_POS.y + STATION_POS.h / 2);
     worldGroup.add(stationSign);
@@ -1391,11 +1648,12 @@
       bannerTextEl.textContent = text;
     }
 
-    function announceNewPickup() {
+    function announceNewPickup(prefixMsg = "") {
+      state.pickupWaitMinutes = 0;
       const label = activeGroup.count === 1
         ? "1 Müşteri Kaldırımda"
         : `${activeGroup.count} Kişilik Grup Kaldırımda`;
-      setBanner(label, "Kaldırımda bekleyen yeşil müşterilere yanaş ve al.");
+      setBanner(label, `${prefixMsg}3 oyun saati içinde kaldırımdaki yeşil müşterilere yanaş!`);
       passCountEl.textContent = "0";
     }
 
@@ -1499,7 +1757,7 @@
         state.stationOwned = true;
         stationMat.color.setHex(0xfacc15);
         garageModalEl.classList.remove("active");
-        victoryStatsEl.textContent = `Sıfır para ve sıfır ün ile başladığın Nehir Kenti'nde ${state.reputation} Ün puanına ulaşarak 20.000 TL'lik Nehir Kenti Taksi Durağı'nı satın aldın ve oyunu tamamladın!`;
+        victoryStatsEl.textContent = `Sıfır para ve sıfır ün ile başladığın Beyoğlu'nda ${state.reputation} Ün puanına ulaşarak 20.000 TL'lik Beyoğlu Taksi Durağı'nı satın aldın ve oyunu tamamladın!`;
         victoryModalEl.classList.add("active");
       }
     });
@@ -1507,19 +1765,20 @@
     document.getElementById("continueFreeBtn").addEventListener("click", () => {
       victoryModalEl.classList.remove("active");
       state.paused = false;
-      setBanner("Durak Sahibi", "Artık Nehir Kenti Taksi Durağı'nın sahibisin! Serbest sürüşe devam edebilirsin.");
+      setBanner("Durak Sahibi", "Artık Beyoğlu Taksi Durağı'nın sahibisin! Serbest sürüşe devam edebilirsin.");
     });
 
     document.getElementById("restartGameBtn").addEventListener("click", () => {
       state.money = 0;
       state.reputation = 0;
       state.minutes = 6 * 60;
+      state.pickupWaitMinutes = 0;
       state.stationOwned = false;
       state.trafficMonster = false;
       state.paused = false;
       stationMat.color.setHex(0x475569);
-      taxi.x = -420;
-      taxi.y = -520;
+      taxi.x = -240;
+      taxi.y = -492;
       taxi.angle = 0;
       taxi.speed = 0;
       taxi.upgrades = { engine: 0, turbo: 0, handling: 0, bodykit: 0 };
@@ -1608,8 +1867,22 @@
       if (state.lightPenaltyCooldown > 0) state.lightPenaltyCooldown -= dt;
       if (state.pedHitCooldown > 0) state.pedHitCooldown -= dt;
 
-      state.minutes += dt * 12;
+      const elapsedGameMinutes = dt * 12;
+      state.minutes += elapsedGameMinutes;
       if (state.minutes >= 24 * 60) state.minutes -= 24 * 60;
+
+      if (phase === "to_pickup") {
+        state.pickupWaitMinutes += elapsedGameMinutes;
+        if (state.pickupWaitMinutes >= PICKUP_WAIT_LIMIT_GAME_MINUTES) {
+          state.reputation = Math.max(0, state.reputation - 1);
+          currentIdx = (currentIdx + 1) % passengerGroups.length;
+          activeGroup = passengerGroups[currentIdx];
+          phase = "to_pickup";
+          announceNewPickup("Müşteri 3 saat beklenip iptal oldu (-1 Ün). ");
+        }
+      } else {
+        state.pickupWaitMinutes = 0;
+      }
 
       const totalMin = Math.floor(state.minutes);
       const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
@@ -1669,32 +1942,31 @@
         }
       }
 
-      // Hareketli yayalarla kati carpisma ve ceza kontrolu
       let hitPedestrian = false;
       for (const npc of npcs) {
         if (rectOverlap(circlePos.x - 17, circlePos.y - 17, 34, 34, npc.x - 7, npc.y - 7, 14, 14)) {
           hitPedestrian = true;
-          npc.x += Math.cos(taxi.angle) * 26;
-          npc.y += Math.sin(taxi.angle) * 26;
           npc.alert = 2.0;
           break;
         }
       }
 
       if (hitBuilding) {
+        const pushSign = taxi.speed >= 0 ? -1 : 1;
         taxi.speed = -taxi.speed * 0.45;
-        taxi.x -= Math.cos(taxi.angle) * 14;
-        taxi.y -= Math.sin(taxi.angle) * 14;
+        taxi.x += Math.cos(taxi.angle) * 14 * pushSign;
+        taxi.y += Math.sin(taxi.angle) * 14 * pushSign;
         if (state.houseHitCooldown <= 0) {
           state.houseHitCooldown = 1.2;
           state.money = Math.max(0, state.money - VIOLATION_MONEY_PENALTY);
           state.reputation = Math.max(0, state.reputation - VIOLATION_REP_PENALTY);
-          setBanner("Binaya Çarptın!", `Binalardan birine çarptın: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`);
+          setBanner("Engel Çarpması!", `Bina, kule, ağaç veya trafik ışığına çarptın: -${VIOLATION_MONEY_PENALTY} TL, -${VIOLATION_REP_PENALTY} Ün.`);
         }
       } else if (hitPedestrian) {
+        const pushSign = taxi.speed >= 0 ? -1 : 1;
         taxi.speed = -taxi.speed * 0.35;
-        taxi.x -= Math.cos(taxi.angle) * 16;
-        taxi.y -= Math.sin(taxi.angle) * 16;
+        taxi.x += Math.cos(taxi.angle) * 16 * pushSign;
+        taxi.y += Math.sin(taxi.angle) * 16 * pushSign;
         if (state.pedHitCooldown <= 0) {
           state.pedHitCooldown = 1.4;
           state.money = Math.max(0, state.money - 25);
@@ -1728,20 +2000,21 @@
 
       for (const car of trafficCars) {
         if (rectOverlap(taxi.x - 18, taxi.y - 18, 36, 36, car.x - car.w / 2, car.y - car.h / 2, car.w, car.h)) {
+          const pushSign = taxi.speed >= 0 ? -1 : 1;
           taxi.speed = -taxi.speed * 0.5;
           state.money = Math.max(0, state.money - 15);
           state.reputation = Math.max(0, state.reputation - 1);
           setBanner("Kaza Cezası", "Başka bir araca çarptın: -15 TL, -1 Ün.");
-          taxi.x -= Math.cos(taxi.angle) * 16;
-          taxi.y -= Math.sin(taxi.angle) * 16;
+          taxi.x += Math.cos(taxi.angle) * 16 * pushSign;
+          taxi.y += Math.sin(taxi.angle) * 16 * pushSign;
         }
       }
 
       if (phase === "to_pickup") {
         const d1 = Math.hypot(taxi.x - activeGroup.pickup.x, taxi.y - activeGroup.pickup.y);
-        const d2 = Math.hypot(taxi.x - activeGroup.pickup.sideX, taxi.y - activeGroup.pickup.sideY);
-        if (d1 < 64 || d2 < 72) {
+        if (d1 < 66) {
           phase = "to_dropoff";
+          state.pickupWaitMinutes = 0;
           passCountEl.textContent = String(activeGroup.count);
           const tag = activeGroup.count === 1 ? "Tek Müşteri (1 Kişi)" : `Grup Müşteri (${activeGroup.count} Kişi)`;
           setBanner(tag, `"${activeGroup.intro}"`);
@@ -1756,13 +2029,14 @@
           passCountEl.textContent = "0";
 
           const readyHint = state.money >= STATION_COST && !state.stationOwned
-            ? " (Mağazadan Taksi Durağını satın alabilirsin!)"
+            ? " (Mağazadan Beyoğlu Taksi Durağını satın alabilirsin!)"
             : "";
 
           setBanner(`Teslimat (+${earned} TL, +${repGain} Ün)`, `"${activeGroup.farewell}"${readyHint}`);
           currentIdx = (currentIdx + 1) % passengerGroups.length;
           activeGroup = passengerGroups[currentIdx];
           phase = "to_pickup";
+          state.pickupWaitMinutes = 0;
         }
       }
     }
@@ -1771,17 +2045,26 @@
       if (state.paused) return;
       if (state.hornTimer > 0) state.hornTimer -= dt;
 
+      if (galataBeacon) {
+        galataBeacon.rotation.y += dt * 2.2;
+        galataBeacon.position.y = 268 + Math.sin(state.lightCycle * 3) * 5;
+      }
+
       for (let i = 0; i < npcs.length; i++) {
         const npc = npcs[i];
         const mul = npc.alert > 0 ? 0.25 : 1;
         if (npc.alert > 0) npc.alert -= dt;
-        const pos = clampToCircle(npc.x + npc.vx * mul * dt, npc.y + npc.vy * mul * dt, RING_ROAD_R - 260);
-        if (pos.hitEdge) {
-          npc.vx *= -1;
-          npc.vy *= -1;
+
+        if (npc.vx !== 0) {
+          npc.x += npc.vx * mul * dt;
+          if (npc.x > npc.maxX) { npc.x = npc.maxX; npc.vx = -Math.abs(npc.vx); }
+          if (npc.x < npc.minX) { npc.x = npc.minX; npc.vx = Math.abs(npc.vx); }
+          npc.y = npc.fixedY;
         } else {
-          npc.x = pos.x;
-          npc.y = pos.y;
+          npc.y += npc.vy * mul * dt;
+          if (npc.y > npc.maxY) { npc.y = npc.maxY; npc.vy = -Math.abs(npc.vy); }
+          if (npc.y < npc.minY) { npc.y = npc.minY; npc.vy = Math.abs(npc.vy); }
+          npc.x = npc.fixedX;
         }
         npcMeshes[i].position.set(npc.x, 8.6, npc.y);
       }
@@ -1797,13 +2080,16 @@
         if (car.stopped > 0) {
           car.stopped -= dt;
         } else if (!nearRedLight) {
-          const pos = clampToCircle(car.x + car.vx * dt, car.y + car.vy * dt, RING_ROAD_R - 260);
-          if (pos.hitEdge) {
-            car.vx *= -1;
-            car.vy *= -1;
+          if (car.axis === "x") {
+            car.x += car.vx * dt;
+            if (car.x > car.max) { car.x = car.max; car.vx = -Math.abs(car.vx); }
+            if (car.x < car.min) { car.x = car.min; car.vx = Math.abs(car.vx); }
+            car.y = car.fixed;
           } else {
-            car.x = pos.x;
-            car.y = pos.y;
+            car.y += car.vy * dt;
+            if (car.y > car.max) { car.y = car.max; car.vy = -Math.abs(car.vy); }
+            if (car.y < car.min) { car.y = car.min; car.vy = Math.abs(car.vy); }
+            car.x = car.fixed;
           }
         }
         carMeshes[i].position.set(car.x, 0, car.y);
@@ -1855,6 +2141,23 @@
         rctx.fillRect(cx + h.x * scale, cy + h.y * scale, 2, 2);
       }
 
+      const gx = cx + GALATA_TOWER_POS.x * scale;
+      const gy = cy + GALATA_TOWER_POS.y * scale;
+      rctx.beginPath();
+      rctx.arc(gx, gy, 5.5, 0, Math.PI * 2);
+      rctx.strokeStyle = "#38bdf8";
+      rctx.lineWidth = 1.5;
+      rctx.stroke();
+
+      rctx.beginPath();
+      rctx.arc(gx, gy, 2.8, 0, Math.PI * 2);
+      rctx.fillStyle = "#f8fafc";
+      rctx.fill();
+
+      rctx.fillStyle = "#e0f2fe";
+      rctx.font = "bold 7px system-ui, sans-serif";
+      rctx.fillText("GALATA", gx + 4, gy - 2);
+
       rctx.fillStyle = state.stationOwned ? "#22c55e" : "#eab308";
       rctx.fillRect(
         cx + (STATION_POS.x + STATION_POS.w / 2) * scale - 3,
@@ -1902,9 +2205,9 @@
           const col = i % 2;
           const row = Math.floor(i / 2);
           pm.position.set(
-            activeGroup.pickup.sideX + (col === 0 ? -8 : 8) + sway,
+            activeGroup.pickup.sideX + (col === 0 ? -7 : 7) + sway,
             9.0 + bob,
-            activeGroup.pickup.sideY + row * 12
+            activeGroup.pickup.sideY + row * 10
           );
         } else {
           pm.visible = false;
